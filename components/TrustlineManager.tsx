@@ -33,6 +33,7 @@ import {
 } from "../lib/stellar/asset-metadata";
 import { AssetSearch } from "./AssetSearch";
 import { TrustlineLimitsDashboard } from "./TrustlineLimitsDashboard";
+import { AddressFingerprint } from "./AddressFingerprint";
 
 /**
  * Async issuer-metadata enrichment (issue #45). Rendering never waits on
@@ -377,7 +378,13 @@ export function TrustlineManager() {
                 >
                   <div className="min-w-0">
                     <p className="text-sm font-medium text-ink">{b.assetCode}</p>
-                    <p className="truncate font-mono text-xs text-dim">{b.assetIssuer}</p>
+                    {b.assetIssuer && (
+                      <AddressFingerprint
+                        address={b.assetIssuer}
+                        compact
+                        className="max-w-[13rem]"
+                      />
+                    )}
                     <AssetMetadataDetails
                       code={b.assetCode}
                       metadata={

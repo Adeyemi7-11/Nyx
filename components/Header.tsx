@@ -7,6 +7,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useWallet } from "./WalletProvider";
 import { Button } from "./ui/Button";
 import { Dialog } from "./ui/Dialog";
+import { AddressFingerprint } from "./AddressFingerprint";
 import { stellarConfig } from "../lib/stellar/config";
 import { RpcHealthBadge } from "./RpcHealthBadge";
 
@@ -102,9 +103,11 @@ export function Header() {
                   {accountLabel}
                 </span>
               )}
-              <span className="hidden max-w-[10rem] truncate font-mono text-xs text-dim min-[420px]:block">
-                {publicKey.slice(0, 6)}…{publicKey.slice(-6)}
-              </span>
+                            <AddressFingerprint
+                address={publicKey}
+                compact
+                className="max-w-[10rem] text-dim"
+              />
               <Button variant="ghost" onClick={lock}>
                 Lock
               </Button>
