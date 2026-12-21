@@ -69,6 +69,14 @@ import { isQrScannerSupported } from "../lib/qr/scanner";
 import { QrScannerModal } from "./QrScannerModal";
 import { buildPaymentReceiptText } from "../lib/payment-receipt";
 import { TxStatusPanel } from "./TxStatusPanel";
+import {
+  DUPLICATE_PAYMENT_WINDOW_MS,
+  findLikelyDuplicate,
+} from "../lib/stellar/duplicate-check";
+import {
+  getRecentHistorySnapshot,
+  subscribeRecentHistory,
+} from "../lib/stellar/recent-history";
 
 /**
  * Federation lookup state for a `name*domain` destination. A resolution is
@@ -237,6 +245,14 @@ export function SendForm() {
     setPhase(result.next);
     return true;
   }, []);
+  const [acknowledgedWarningKey, setAcknowledgedWarningKey] = useState<string | null>(
+    null
+  );
+  const recentHistory = useSyncExternalStore(
+    subscribeRecentHistory,
+    getRecentHistorySnapshot,
+    () => null
+  );
 
   const reloadContacts = () => {
     setContacts(browserContactStore()?.list() ?? []);
@@ -481,6 +497,39 @@ export function SendForm() {
   // underneath and comes back if the destination stops being federated.
   const federationMemo = resolution?.memo;
   const effectiveMemo = federationMemo ?? memo;
+  const paymentDestination = resolution?.accountId ?? trimmedDestination;
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNowMs(Date.now()), 30_000);
+    return () => clearInterval(id);
+  }, []);
+  const historyIsFresh =
+    recentHistory?.account === publicKey &&
+    nowMs - recentHistory.fetchedAt <= DUPLICATE_PAYMENT_WINDOW_MS;
+  const likelyDuplicate =
+    historyIsFresh && recentHistory && selected?.balance
+      ? findLikelyDuplicate(
+          {
+            destination: paymentDestination,
+            assetCode: selected.balance.assetCode,
+            assetIssuer: selected.balance.assetIssuer,
+            amount: amount.trim(),
+            memo: effectiveMemo || undefined,
+          },
+          recentHistory.entries
+        )
+      : null;
+  const isSelfSend = Boolean(publicKey && paymentDestination === publicKey);
+  const warningKey = JSON.stringify([
+    publicKey,
+    paymentDestination,
+    selected?.balance.assetCode,
+    selected?.balance.assetIssuer,
+    amount.trim(),
+    effectiveMemo,
+  ]);
+  const warningAcknowledged = acknowledgedWarningKey === warningKey;
+  const hasPaymentWarning = isSelfSend || likelyDuplicate !== null;
 
   // Debounced federation lookup. Editing is never blocked by a slow
   // server: input stays live, and stale answers are dropped by token.
@@ -837,6 +886,8 @@ export function SendForm() {
       setError(guidance.message);
       return;
     }
+    if (!account || !publicKey) return;
+    if (hasPaymentWarning && !warningAcknowledged) return;
     if (!validateFields()) {
       dispatchPhase({ type: "VALIDATION_FAILED" });
       return;
@@ -889,7 +940,7 @@ export function SendForm() {
         sequence: account.sequence,
         // Federated destinations pay the confirmed resolved account,
         // never the name*domain text itself.
-        destination: resolution ? resolution.accountId : destination.trim(),
+        destination: paymentDestination,
         assetCode: asset.assetCode,
         assetIssuer: asset.assetIssuer,
         amount: amount.trim(),
@@ -1182,6 +1233,44 @@ export function SendForm() {
           </p>
         )}
         {error && <p role="alert" className="mt-3 text-sm text-danger dark:text-danger-dark">{error}</p>}
+        {isSelfSend && (
+          <p className="mt-4 rounded-xl border border-blush-200 bg-blush-50 p-3 text-sm text-ink" role="alert">
+            This payment is going to your own wallet address. Check the destination
+            carefully; self-sends cannot be reversed.
+          </p>
+        )}
+        {likelyDuplicate && (
+          <p className="mt-3 rounded-xl border border-blush-200 bg-blush-50 p-3 text-sm text-ink" role="alert">
+            A matching successful payment was found at{" "}
+            {new Date(likelyDuplicate.createdAt).toLocaleString()}.{" "}
+            <ExternalLink
+              href={explorerTxUrl(likelyDuplicate.hash)}
+              className="font-medium text-blush-700 underline"
+            >
+              Review the prior transaction
+            </ExternalLink>
+            .
+          </p>
+        )}
+        {!historyIsFresh && (
+          <p className="mt-3 text-sm text-dim" role="status">
+            Recent payment history is unavailable or stale, so duplicate payments could
+            not be checked.
+          </p>
+        )}
+        {hasPaymentWarning && (
+          <label className="mt-3 flex items-start gap-2 text-sm text-ink">
+            <input
+              type="checkbox"
+              checked={warningAcknowledged}
+              onChange={(event) =>
+                setAcknowledgedWarningKey(event.target.checked ? warningKey : null)
+              }
+              className="mt-0.5 accent-blush-500"
+            />
+            I understand this may be a self-send or duplicate and want to continue.
+          </label>
+        )}
         <div className="mt-5 flex gap-3">
           <Button
             variant="secondary"
@@ -1190,7 +1279,10 @@ export function SendForm() {
           >
             Back
           </Button>
-          <Button onClick={() => void confirmSend()} disabled={phase === "submitting" || submissionBlocked}>
+          <Button
+            onClick={() => void confirmSend()}
+            disabled={phase === "submitting" || submissionBlocked || (hasPaymentWarning && !warningAcknowledged)}
+          >
             {phase === "submitting"
               ? "Signing and submitting…"
               : `Confirm and send on ${stellarConfig.name}`}
