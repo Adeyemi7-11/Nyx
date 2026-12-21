@@ -24,6 +24,7 @@ import {
   MAX_TAGS,
   type HistoryNote,
 } from "../lib/history-notes";
+import { useConnectivity } from "./ConnectivityProvider";
 import { friendlyErrorMessage } from "../lib/errors";
 import {
   mergeTrackedIntoHistory,
@@ -140,6 +141,10 @@ export function HistoryList({
 } = {}) {
   const { publicKey, status, friendlyError, notFunded, balances, reserve, refresh, liveEvents } =
     useWallet();
+  const { snapshot, checkNow } = useConnectivity();
+  const connectivityBlocked =
+    snapshot.state === "offline" ||
+    (snapshot.state === "degraded" && snapshot.reason !== "slow");
   // Merged-while-viewing detection for this view (see lifecycle.ts).
   const [wasFunded, setWasFunded] = useState(false);
   const [entries, setEntries] = useState<HistoryOperationEntry[]>([]);
@@ -515,6 +520,15 @@ export function HistoryList({
           </Button>
         )}
       </div>
+      {(initialError || connectivityBlocked) && (
+        <div role="status" aria-live="polite" className="mb-3 rounded-xl border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-danger dark:text-danger-dark">
+          <p>{initialError ? `Could not load activity. ${initialError}` : "You are offline or Stellar is unreachable. Activity may be out of date."}</p>
+          <div className="mt-2"><Button variant="secondary" onClick={() => { if (snapshot.state !== "online") checkNow(); void refreshHead(); }} disabled={refreshing}>{refreshing ? "Retrying…" : "Retry"}</Button></div>
+        </div>
+      )}
+      {!initialError && !connectivityBlocked && snapshot.state === "degraded" && (
+        <p role="status" aria-live="polite" className="mb-3 text-sm text-dim dark:text-dim-dark">Your connection to Stellar is slow. Activity may take longer to load.</p>
+      )}
       <p className="mb-3 text-xs text-dim dark:text-dim-dark">
         Private notes and tags are stored as plain text in this browser only. Anyone
         with access to this browser profile can read them. They stay after you lock or

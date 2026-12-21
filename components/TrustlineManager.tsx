@@ -9,6 +9,8 @@ import { Input } from "./ui/Input";
 import { FormErrorSummary } from "./ui/FormErrorSummary";
 import { Badge } from "./ui/Badge";
 import { useWallet } from "./WalletProvider";
+import { useConnectivity } from "./ConnectivityProvider";
+import { connectivityGuidance } from "../lib/connectivity";
 import {
   buildAddTrustlineTransaction,
   buildRemoveTrustlineTransaction,
@@ -218,6 +220,9 @@ export function TrustlineManager() {
       }),
     [publicKey, balances, reserve, notFunded, code, issuer, fetchedAt]
   );
+  const { snapshot } = useConnectivity();
+  const guidance = connectivityGuidance(snapshot);
+  const submissionBlocked = guidance.level === "block";
 
   if (!publicKey) return null; // pre-unlock render; the gate routes locked sessions away
 
@@ -265,6 +270,10 @@ export function TrustlineManager() {
   const addTrustline = async () => {
     setError(null);
     setResult(null);
+    if (submissionBlocked) {
+      setError(guidance.message);
+      return;
+    }
     const errs: Record<string, string> = {};
     if (!isValidAssetCode(code)) {
       errs.code = "Asset code must be 1-12 alphanumeric characters.";
@@ -317,6 +326,10 @@ export function TrustlineManager() {
     if (!account || !publicKey) return;
     setError(null);
     setResult(null);
+    if (submissionBlocked) {
+      setError(guidance.message);
+      return;
+    }
     setPending(assetIssuer);
     try {
       const tx = buildRemoveTrustlineTransaction({
@@ -363,6 +376,19 @@ export function TrustlineManager() {
             )}
           </div>
         </Card>
+      )}
+      {guidance.message && (
+        <p
+          role="status"
+          aria-live="polite"
+          className={`rounded-xl border px-4 py-3 text-sm ${
+            submissionBlocked
+              ? "border-danger/30 bg-danger/5 text-danger"
+              : "border-blush-200 bg-blush-50 text-ink"
+          }`}
+        >
+          {guidance.message}
+        </p>
       )}
       <Card>
         <CardTitle>Existing trustlines</CardTitle>
@@ -421,7 +447,7 @@ export function TrustlineManager() {
                             onClick={() =>
                               void removeTrustline(b.assetCode, b.assetIssuer!)
                             }
-                            disabled={pending !== null}
+                            disabled={pending !== null || submissionBlocked}
                           >
                             {pending === b.assetIssuer ? "Removing…" : "Confirm"}
                           </Button>
@@ -433,7 +459,7 @@ export function TrustlineManager() {
                         <Button
                           variant="secondary"
                           onClick={() => setConfirmRemove(b.assetIssuer!)}
-                          disabled={pending !== null}
+                          disabled={pending !== null || submissionBlocked}
                         >
                           Remove
                         </Button>
@@ -645,6 +671,7 @@ export function TrustlineManager() {
             <Button type="submit"
               disabled={
                 pending !== null ||
+                submissionBlocked ||
                 status === "loading" ||
                 !submitPreflight.canSubmit ||
                 notFunded ||

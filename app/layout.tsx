@@ -4,6 +4,7 @@ import { Inter } from "next/font/google";
 
 import "./globals.css";
 import { BottomNav } from "../components/BottomNav";
+import { ConnectivityProvider } from "../components/ConnectivityProvider";
 import { Header } from "../components/Header";
 import { NetworkBanner } from "../components/NetworkBanner";
 import { WalletGate } from "../components/WalletGate";
@@ -45,6 +46,7 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
           Skip to main content
         </a>
         <WalletProvider>
+          <ConnectivityProvider>
           {/* Outside the gate: the network must be visible even while locked
               and on /create, where a key gets imported. */}
           <NetworkBanner />
@@ -59,6 +61,7 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
             </main>
             <BottomNav />
           </WalletGate>
+          </ConnectivityProvider>
         </WalletProvider>
         <footer className="mx-auto mt-auto w-full max-w-3xl px-4 pb-24 text-center sm:pb-8 text-xs text-dim">
           Nyx · {process.env.NEXT_PUBLIC_STELLAR_NETWORK ?? "testnet"} · build{" "}

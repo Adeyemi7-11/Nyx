@@ -8,6 +8,8 @@ import { ExternalLink } from "./ui/ExternalLink";
 import { Input } from "./ui/Input";
 import { FormErrorSummary } from "./ui/FormErrorSummary";
 import { useWallet } from "./WalletProvider";
+import { useConnectivity } from "./ConnectivityProvider";
+import { connectivityGuidance } from "../lib/connectivity";
 import {
   buildSendTransaction,
   estimateFeeXlm,
@@ -204,6 +206,9 @@ export function SendForm() {
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [showAddressBook, setShowAddressBook] = useState(false);
   const [selectedContact, setSelectedContact] = useState<Contact | null>(null);
+  const { snapshot } = useConnectivity();
+  const guidance = connectivityGuidance(snapshot);
+  const submissionBlocked = guidance.level === "block";
 
   const [draftNotice, setDraftNotice] = useState<DraftNotice | null>(null);
   const [needsRevalidation, setNeedsRevalidation] = useState(false);
@@ -775,6 +780,10 @@ export function SendForm() {
 
   const goToReview = async () => {
     setError(null);
+    if (submissionBlocked) {
+      setError(guidance.message);
+      return;
+    }
     if (!validateFields()) {
       setTimeout(() => errorSummaryRef.current?.focus(), 0);
       return;
@@ -817,6 +826,10 @@ export function SendForm() {
 
   const confirmSend = async () => {
     if (!account || !publicKey || submittingRef.current) return;
+    if (submissionBlocked) {
+      setError(guidance.message);
+      return;
+    }
     if (!validateFields()) {
       dispatchPhase({ type: "VALIDATION_FAILED" });
       return;
@@ -1149,6 +1162,15 @@ export function SendForm() {
             </dd>
           </div>
         </dl>
+        {guidance.message && (
+          <p
+            role="status"
+            aria-live="polite"
+            className={`mt-3 text-sm ${submissionBlocked ? "text-danger" : "text-dim"}`}
+          >
+            {guidance.message}
+          </p>
+        )}
         {error && <p role="alert" className="mt-3 text-sm text-danger dark:text-danger-dark">{error}</p>}
         <div className="mt-5 flex gap-3">
           <Button
@@ -1158,7 +1180,7 @@ export function SendForm() {
           >
             Back
           </Button>
-          <Button onClick={() => void confirmSend()} disabled={phase === "submitting"}>
+          <Button onClick={() => void confirmSend()} disabled={phase === "submitting" || submissionBlocked}>
             {phase === "submitting"
               ? "Signing and submitting…"
               : `Confirm and send on ${stellarConfig.name}`}
@@ -1603,6 +1625,15 @@ export function SendForm() {
               : "Optional. At most 28 bytes; it is public on the ledger."
           }
         />
+        {guidance.message && (
+          <p
+            role="status"
+            aria-live="polite"
+            className={`text-sm ${submissionBlocked ? "text-danger" : "text-dim"}`}
+          >
+            {guidance.message}
+          </p>
+        )}
         {error && phase === "editing" && (
           <p role="alert" className="text-sm text-danger">
             {error}

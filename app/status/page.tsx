@@ -30,6 +30,8 @@ import {
 import { useWallet } from "../../components/WalletProvider";
 import { SecurityActivity } from "../../components/SecurityActivity";
 import { recordSecurityEvent } from "../../lib/wallet/security-log";
+import { useConnectivity } from "../../components/ConnectivityProvider";
+import { describeConnectivity } from "../../lib/connectivity";
 import {
   accountSummaryFilename,
   buildAccountSummary,
@@ -385,6 +387,7 @@ export default function StatusPage() {
       setCopiedHash(null);
     }
   };
+  const { snapshot, active, checkNow } = useConnectivity();
 
   const checkHorizon = async () => {
     setState("checking");
@@ -621,6 +624,45 @@ export default function StatusPage() {
             {copyMessage}
           </p>
         )}
+      </Card>
+
+      <Card>
+        <CardTitle>Connectivity</CardTitle>
+        <dl className="mt-2 space-y-2 text-sm">
+          <div className="flex flex-wrap justify-between gap-2">
+            <dt className="text-dim">State</dt>
+            <dd className="font-medium text-ink" role="status" aria-live="polite">
+              {active ? describeConnectivity(snapshot) : "Paused while locked"}
+            </dd>
+          </div>
+          <div className="flex flex-wrap justify-between gap-2">
+            <dt className="text-dim">Last checked</dt>
+            <dd className="text-ink">
+              {active && snapshot.checkedAt
+                ? new Date(snapshot.checkedAt).toLocaleTimeString()
+                : "Not yet"}
+            </dd>
+          </div>
+          {active && snapshot.latencyMs !== null && (
+            <div className="flex flex-wrap justify-between gap-2">
+              <dt className="text-dim">Last round-trip</dt>
+              <dd className="text-ink">{Math.round(snapshot.latencyMs)} ms</dd>
+            </div>
+          )}
+        </dl>
+        <p className="mt-2 text-xs text-dim">
+          Nyx checks only the configured Horizon URL, and only while the wallet is
+          unlocked and this tab is visible. No third-party services are contacted.
+        </p>
+        <div className="mt-3">
+          <Button
+            variant="secondary"
+            onClick={checkNow}
+            disabled={!active || snapshot.probing}
+          >
+            {snapshot.probing ? "Checking…" : "Check again"}
+          </Button>
+        </div>
       </Card>
 
       <Card>

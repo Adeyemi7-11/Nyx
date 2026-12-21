@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Card, CardTitle } from "./ui/Card";
 import { Badge } from "./ui/Badge";
+import { Button } from "./ui/Button";
 import { ExternalLink } from "./ui/ExternalLink";
 import { AssetDetail } from "./AssetDetail";
 import { useWallet } from "./WalletProvider";
@@ -14,6 +15,7 @@ import {
 } from "../lib/stellar/validation";
 import { friendbotAccountUrl, stellarConfig } from "../lib/stellar/config";
 import type { Balance } from "../lib/stellar/account";
+import { useConnectivity } from "./ConnectivityProvider";
 import { MIN_REFRESH_INTERVAL_MS } from "../lib/stellar/client";
 import {
   confirmFriendbotFunding,
@@ -157,7 +159,20 @@ export function BalanceList({
     refresh,
     walletStatus,
     watcherNotice,
+    fetchedAt,
   } = useWallet();
+  const { snapshot, checkNow } = useConnectivity();
+  const staleLabel = fetchedAt
+    ? `Balances shown were last updated at ${new Date(fetchedAt).toLocaleTimeString()}.`
+    : "Balances may be out of date.";
+  const connectivityBlocked =
+    snapshot.state === "offline" ||
+    (snapshot.state === "degraded" && snapshot.reason !== "slow");
+  const showStale = status === "error" || connectivityBlocked;
+  const retry = () => {
+    if (snapshot.state !== "online") checkNow();
+    void refresh();
+  };
   const [funding, setFunding] = useState<FundingState>("idle");
   const [message, setMessage] = useState<string | null>(null);
   // Merged-while-viewing: Horizon 404 alone cannot distinguish a merge
@@ -436,9 +451,27 @@ export function BalanceList({
           </span>
         )}
       </div>
-      {status === "error" && error && (
-        <p className="mb-3 text-sm text-danger dark:text-danger-dark" role="alert">
-          Could not load balances: {error}
+      {showStale && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="mb-3 rounded-xl border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-danger"
+        >
+          <p>
+            {status === "error"
+              ? `Could not refresh balances. ${staleLabel}`
+              : `You are offline or Stellar is unreachable. ${staleLabel}`}
+          </p>
+          <div className="mt-2">
+            <Button variant="secondary" onClick={retry} disabled={status === "loading"}>
+              Retry
+            </Button>
+          </div>
+        </div>
+      )}
+      {!showStale && snapshot.state === "degraded" && snapshot.reason === "slow" && (
+        <p role="status" aria-live="polite" className="mb-3 text-sm text-dim">
+          Your connection to Stellar is slow. Balances may take longer to refresh.
         </p>
       )}
       {(lifecycle.state === "funded-below-reserve" || lifecycle.exactlyAtReserve) &&

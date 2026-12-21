@@ -9,6 +9,7 @@ import { Button } from "./ui/Button";
 import { ExternalLink } from "./ui/ExternalLink";
 import { useWallet } from "./WalletProvider";
 import { AddressFingerprint } from "./AddressFingerprint";
+import { useConnectivity } from "./ConnectivityProvider";
 import { stellarConfig, explorerAccountUrl } from "../lib/stellar/config";
 import { BRAND_ROSE, SURFACE_WHITE } from "../lib/theme";
 import { friendlyErrorMessage } from "../lib/errors";
@@ -22,6 +23,7 @@ import { ESTIMATED_BASE_RESERVE_STROOPS } from "../lib/stellar/reserves";
 export function ReceiveCard() {
   const { publicKey, accountLabel, notFunded, balances, reserve, refresh, status } =
     useWallet();
+  const { snapshot } = useConnectivity();
   const [copied, setCopied] = useState(false);
   // Merged-while-viewing detection for this view (see lifecycle.ts).
   const [wasFunded, setWasFunded] = useState(false);
@@ -123,7 +125,17 @@ export function ReceiveCard() {
           View account →
         </ExternalLink>
       </div>
-      <p className="mt-5 rounded-xl bg-blush-100 px-4 py-3 text-xs text-ink dark:text-ink-dark">
+      {snapshot.state === "offline" && (
+        <p
+          role="status"
+          aria-live="polite"
+          className="mt-4 rounded-xl border border-blush-200 px-4 py-3 text-xs text-dim"
+        >
+          You are offline. Your address and QR code still work, and you can share them now
+          — the funds will show once you are back online.
+        </p>
+      )}
+      <p className="mt-5 rounded-xl bg-blush-100 px-4 py-3 text-xs text-ink">
         Only send <strong>Stellar assets</strong> to this address. Coins from other
         networks (Bitcoin, Ethereum, …) cannot be recovered — the Stellar network is the
         only thing Nyx can see.
