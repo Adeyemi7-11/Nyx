@@ -1,7 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Card, CardTitle } from "./ui/Card";
 import { Badge } from "./ui/Badge";
 import { Button } from "./ui/Button";
@@ -24,6 +23,12 @@ import {
   groupHistoryEntries,
 } from "../lib/history/grouping";
 import { deriveAccountLifecycle, describeLifecycleError } from "../lib/stellar/lifecycle";
+import {
+  formatAssetLabel,
+  formatStroops,
+  summariseHistory,
+  type HistorySummary,
+} from "../lib/history/summary";
 
 function formatRowHeadline(entry: HistoryOperationEntry): string {
   const asset = entry.assetCode === "native" ? "XLM" : entry.assetCode;
@@ -306,6 +311,13 @@ export function HistoryList({
     );
   };
 
+  // Recomputed only when a page lands or the account changes, so hundreds of
+  // loaded rows don't re-summarise on every render.
+  const summary = useMemo(
+    () => summariseHistory(entries, { accountId: publicKey ?? undefined }),
+    [entries, publicKey]
+  );
+
   if (!publicKey) return null;
   const groups = groupHistoryEntries(entries);
 
@@ -396,8 +408,10 @@ export function HistoryList({
         </p>
       )}
 
-      {entries.length === 0 && !loadingInitial && !initialError && !notFunded ? (
-        <p className="text-sm text-dim">No transactions yet on this account.</p>
+      {entries.length > 0 && (
+        <HistorySummaryView summary={summary} hasMore={nextCursor !== null} />
+      )}
+      {entries.length === 0 && !loadingInitial && !initialError && !notFunded ? (        <p className="text-sm text-dim">No transactions yet on this account.</p>
       ) : entries.length === 0 ? null : (
         <div className="flex flex-col gap-5">
           {groups.map((group) => (
@@ -581,5 +595,113 @@ export function HistoryList({
         </p>
       )}
     </Card>
+  );
+}
+
+function plural(count: number, one: string, many: string): string {
+  return `${count} ${count === 1 ? one : many}`;
+}
+
+/**
+ * Monthly in/out/net per asset over the loaded rows only. Amounts are in
+ * each asset's own units; nothing here is a price or fiat value.
+ */
+function HistorySummaryView({
+  summary,
+  hasMore,
+}: {
+  summary: HistorySummary;
+  hasMore: boolean;
+}) {
+  const { months, totalEntries, skippedCount } = summary;
+  return (
+    <section aria-labelledby="history-summary-title" className="mb-5">
+      <h3
+        id="history-summary-title"
+        className="mb-1 text-xs font-semibold uppercase tracking-wide text-dim"
+      >
+        Monthly summary
+      </h3>
+      <p className="mb-3 text-xs text-dim" aria-live="polite">
+        Covers {plural(totalEntries, "loaded entry", "loaded entries")} across{" "}
+        {plural(months.length, "month", "months")}.{" "}
+        {hasMore
+          ? "Older activity isn't included yet; Load more extends the summary."
+          : "This is all the payment history for this account."}{" "}
+        Totals are in each asset&apos;s own units, not a currency value.
+        {skippedCount > 0
+          ? ` ${plural(skippedCount, "entry", "entries")} could not be read and ${skippedCount === 1 ? "is" : "are"} left out.`
+          : ""}
+      </p>
+      <div className="flex flex-col gap-4">
+        {months.map((month) => (
+          <div key={month.key}>
+            <table className="w-full text-left text-sm">
+              <caption className="mb-1 text-left text-sm font-medium text-ink">
+                {month.label}
+              </caption>
+              <thead>
+                <tr className="text-xs text-dim">
+                  <th scope="col" className="py-1 font-medium">
+                    Asset
+                  </th>
+                  <th scope="col" className="py-1 text-right font-medium">
+                    Received
+                  </th>
+                  <th scope="col" className="py-1 text-right font-medium">
+                    Sent
+                  </th>
+                  <th scope="col" className="py-1 text-right font-medium">
+                    Net
+                  </th>
+                  <th scope="col" className="py-1 text-right font-medium">
+                    Entries
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-blush-200">
+                {month.assets.map((asset) => (
+                  <tr key={asset.key}>
+                    <th scope="row" className="py-1 font-medium text-ink">
+                      <span title={asset.assetIssuer}>{formatAssetLabel(asset)}</span>
+                    </th>
+                    <td className="py-1 text-right text-success">
+                      {formatStroops(asset.receivedStroops)}
+                    </td>
+                    <td className="py-1 text-right text-ink">
+                      {formatStroops(asset.sentStroops)}
+                    </td>
+                    <td className="py-1 text-right text-ink">
+                      {asset.netStroops > 0n ? "+" : ""}
+                      {formatStroops(asset.netStroops)}
+                    </td>
+                    <td className="py-1 text-right text-dim">{asset.entryCount}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {(month.selfPaymentCount > 0 || month.failedCount > 0) && (
+              <ul className="mt-1 text-xs text-dim">
+                {month.assets
+                  .filter((asset) => asset.selfPaymentCount > 0)
+                  .map((asset) => (
+                    <li key={`self-${asset.key}`}>
+                      Self-payments, not counted as received or sent:{" "}
+                      {plural(asset.selfPaymentCount, "entry", "entries")} moving{" "}
+                      {formatStroops(asset.selfPaymentStroops)} {formatAssetLabel(asset)}
+                    </li>
+                  ))}
+                {month.failedCount > 0 && (
+                  <li>
+                    Failed, excluded from totals:{" "}
+                    {plural(month.failedCount, "entry", "entries")}
+                  </li>
+                )}
+              </ul>
+            )}
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }
