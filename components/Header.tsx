@@ -93,6 +93,12 @@ export function Header() {
           )}
         </div>
         <div className="flex flex-wrap items-center gap-3">
+          <Link
+            href="/status#verify"
+            className="text-xs font-medium text-blush-500 hover:text-blush-600"
+          >
+            Verify site
+          </Link>
           <ThemeToggle />
           <RpcHealthBadge />
           {watcherState && (

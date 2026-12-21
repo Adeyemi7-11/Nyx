@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 
 import { Badge } from "../../components/ui/Badge";
+import { VerifySiteHelp } from "../../components/VerifySite";
 import { Button } from "../../components/ui/Button";
 import { DisplayPreferences } from "../../components/DisplayPreferences";
 import { Card, CardTitle } from "../../components/ui/Card";
@@ -362,7 +363,10 @@ export default function StatusPage() {
         userAgent: navigator.userAgent,
         width: window.innerWidth,
         height: window.innerHeight,
-        standalone: window.matchMedia("(display-mode: standalone)").matches,
+        standalone:
+          typeof window.matchMedia === "function"
+            ? window.matchMedia("(display-mode: standalone)").matches
+            : false,
         online: navigator.onLine,
       });
     };
@@ -504,6 +508,7 @@ export default function StatusPage() {
   return (
     <div className="flex flex-col gap-[var(--nyx-list-gap)]">
       <DisplayPreferences />
+      <VerifySiteHelp />
       <Card>
         <CardTitle>Status</CardTitle>
         <p className="text-sm text-dim dark:text-dim-dark">

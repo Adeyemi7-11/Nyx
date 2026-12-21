@@ -159,9 +159,10 @@ route after merge if the local 3x runs are clean (install Chromium, cache
   addresses are public keys only.
 - Keep specs Chromium-only until maintainers approve a wider matrix.
 
-## Observations while writing the specs (not fixed here)
+## Observations while writing the specs
 
-- The import form's invalid-key message says a secret key is "35
-  characters" (`app/create/page.tsx`); Stellar secret keys are 56. The spec
-  asserts the message by prefix only. Copy fix is a maintainer call.
-- The receive QR has no accessible name (see "Selectors" above).
+- The import form's invalid-key message said a secret key was "35
+  characters" (`app/create/page.tsx`); fixed to 56 characters in the
+  recovery/anti-phishing change, with a component-test assertion. The spec
+  still asserts the prefix only.
+- The receive QR has no accessible name (see "Selectors" above; still open).

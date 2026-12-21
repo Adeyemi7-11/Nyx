@@ -26,12 +26,25 @@ export class WalletLockedError extends Error {
 
 let keypair: Keypair | null = null;
 let inactivityTimer: ReturnType<typeof setTimeout> | null = null;
+let inactivityDeadline: number | null = null;
 let watchersAttached = false;
+
+/**
+ * Monotonic clock for the inactivity deadline. A system clock change must not
+ * move the lock schedule (the timer itself is relative too).
+ */
+function monotonicNow(): number {
+  if (typeof performance !== "undefined" && typeof performance.now === "function") {
+    return performance.now();
+  }
+  return Date.now();
+}
 
 /** Listener fired whenever the locked/unlocked state changes. */
 export type SessionListener = () => void;
 
 const listeners = new Set<SessionListener>();
+const activityListeners = new Set<SessionListener>();
 
 /**
  * Subscribe to lock/unlock transitions (including the inactivity auto-lock).
@@ -45,8 +58,22 @@ export function subscribeSession(listener: SessionListener): () => void {
   };
 }
 
-function notify(): void {
-  for (const listener of listeners) {
+/**
+ * Subscribe to inactivity-timer resets (activity or unlock). Read-only
+ * observers such as the pre-lock warning use this to follow the real session
+ * schedule instead of running a mirrored copy that can drift.
+ *
+ * @returns A function that removes the subscription.
+ */
+export function subscribeSessionActivity(listener: SessionListener): () => void {
+  activityListeners.add(listener);
+  return () => {
+    activityListeners.delete(listener);
+  };
+}
+
+function notifySet(target: Set<SessionListener>): void {
+  for (const listener of target) {
     try {
       listener();
     } catch (e) {
@@ -54,6 +81,18 @@ function notify(): void {
       console.error(e);
     }
   }
+}
+
+function notify(): void {
+  notifySet(listeners);
+}
+
+/**
+ * Monotonic timestamp (ms) when the inactivity auto-lock will fire, or `null`
+ * while locked. Read-only observation of the real session timer.
+ */
+export function getInactivityDeadline(): number | null {
+  return keypair === null ? null : inactivityDeadline;
 }
 
 /** Whether the decrypted key is currently held in memory. */
@@ -86,11 +125,15 @@ export function unlockSession(secretKey: string): void {
 export function lockSession(): void {
   const wasUnlocked = keypair !== null;
   keypair = null;
+  inactivityDeadline = null;
   if (inactivityTimer !== null) {
     clearTimeout(inactivityTimer);
     inactivityTimer = null;
   }
-  if (wasUnlocked) notify();
+  if (wasUnlocked) {
+    notifySet(activityListeners);
+    notify();
+  }
 }
 
 /**
@@ -100,9 +143,11 @@ export function lockSession(): void {
 export function touchSession(): void {
   if (keypair === null) return;
   if (inactivityTimer !== null) clearTimeout(inactivityTimer);
+  inactivityDeadline = monotonicNow() + INACTIVITY_TIMEOUT_MS;
   inactivityTimer = setTimeout(() => {
     lockSession();
   }, INACTIVITY_TIMEOUT_MS);
+  notifySet(activityListeners);
 }
 
 /**

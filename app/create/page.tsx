@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
+import { VerifySiteNotice } from "../../components/VerifySite";
 import { Button } from "../../components/ui/Button";
 import { Card, CardTitle } from "../../components/ui/Card";
 import { Input } from "../../components/ui/Input";
@@ -57,6 +58,7 @@ export default function CreateWalletPage() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [replaceAcknowledged, setReplaceAcknowledged] = useState(false);
 
   // Armed only while the one-time secret is on screen and not yet confirmed
   // as saved; disarms on confirmation and never runs on any other step.
@@ -84,7 +86,15 @@ export default function CreateWalletPage() {
   }, []);
   useSensitiveField(clearSensitive);
 
-  const replacing = walletStatus === "locked" || walletStatus === "unlocked";
+  const storageUnavailable = walletStatus === "unavailable";
+  const replacing =
+    walletStatus === "locked" ||
+    walletStatus === "unlocked" ||
+    walletStatus === "damaged";
+  const canStart =
+    !storageUnavailable &&
+    walletStatus !== "checking" &&
+    (!replacing || replaceAcknowledged);
 
   const strength = useMemo(
     () => estimatePasswordStrength(password, { publicKey }),
@@ -94,6 +104,7 @@ export default function CreateWalletPage() {
     password.length >= MIN_PASSWORD_LENGTH && confirmPassword === password;
 
   const startCreate = () => {
+    if (!canStart) return;
     setError(null);
     const created = createWallet();
     setMode("create");
@@ -103,6 +114,7 @@ export default function CreateWalletPage() {
   };
 
   const startImport = () => {
+    if (!canStart) return;
     setError(null);
     setImportError(null);
     setMode("import");
@@ -184,12 +196,35 @@ export default function CreateWalletPage() {
     }
   };
 
+  if (storageUnavailable) {
+    return (
+      <div className="mx-auto flex max-w-md flex-col gap-5">
+        <VerifySiteNotice variant="create" />
+        <Card>
+          <CardTitle>Wallet storage is unavailable</CardTitle>
+          <p className="text-sm text-ink dark:text-ink-dark">
+            This browser is blocking site storage, so Nyx cannot read or safely create or
+            import a wallet. This is different from having no wallet: allow site storage
+            for this origin, or leave private browsing, then reload.
+          </p>
+          <div className="mt-4">
+            <Button onClick={() => window.location.reload()}>Reload</Button>
+          </div>
+        </Card>
+      </div>
+    );
+  }
+
   return (
     <div className="mx-auto flex max-w-md flex-col gap-5">
       <CreateFlowProgress mode={mode} stage={stage} />
+      <VerifySiteNotice variant="create" />
       {replacing && stage === "choice" && (
         <div className="rounded-xl border border-danger/30 bg-danger/5 p-4 text-sm text-ink dark:text-ink-dark">
-          This browser already holds a wallet. Creating or importing a new one
+          {walletStatus === "damaged"
+            ? "This browser holds wallet data that Nyx cannot read in this build. If a newer version of Nyx saved it, open the newer build instead of replacing it."
+            : "This browser already holds a wallet."}{" "}
+          Creating or importing a new one
           <span className="font-medium"> replaces and erases it</span> — make sure the
           current wallet&apos;s secret key is backed up first.{" "}
           <button
@@ -197,8 +232,18 @@ export default function CreateWalletPage() {
             className="font-medium text-blush-500 hover:text-blush-600"
             onClick={() => router.replace("/unlock")}
           >
-            Go to unlock →
+            {walletStatus === "damaged" ? "Go to recovery →" : "Go to unlock →"}
           </button>
+          <label className="mt-3 flex items-start gap-2 text-sm text-ink dark:text-ink-dark">
+            <input
+              type="checkbox"
+              checked={replaceAcknowledged}
+              onChange={(e) => setReplaceAcknowledged(e.target.checked)}
+              className="mt-0.5 accent-blush-500"
+            />
+            I understand this replaces the existing stored data, and I have my secret key
+            backup saved somewhere safe.
+          </label>
         </div>
       )}
 
@@ -224,8 +269,10 @@ export default function CreateWalletPage() {
             </a>
           </p>
           <div className="mt-4 flex flex-col gap-3">
-            <Button onClick={startCreate}>Create a new wallet</Button>
-            <Button variant="secondary" onClick={startImport}>
+            <Button onClick={startCreate} disabled={!canStart}>
+              Create a new wallet
+            </Button>
+            <Button variant="secondary" onClick={startImport} disabled={!canStart}>
               Import an existing secret key
             </Button>
           </div>
@@ -293,7 +340,7 @@ export default function CreateWalletPage() {
                 value={importValue}
                 onChange={(e) => setImportValue(e.target.value)}
                 error={importError ?? (submitAttempted && !isValidSecretKey(importValue.trim()) ? "Enter a valid Stellar secret key (starts with S, 56 characters)." : undefined)}
-                hint="Starts with S, 56 characters. It is encrypted immediately and never stored in plain text."
+                hint="Starts with S, 56 characters. Nyx asks for it only here when you choose import; it is encrypted immediately and never stored in plain text. Support will never ask for it."
                 autoComplete="off"
                 spellCheck={false}
               />
@@ -316,7 +363,7 @@ export default function CreateWalletPage() {
                 error={submitAttempted && password.length < MIN_PASSWORD_LENGTH ? `Choose a password of at least ${MIN_PASSWORD_LENGTH} characters.` : undefined}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                hint={`At least ${MIN_PASSWORD_LENGTH} characters. Nyx cannot reset it — if you forget it, only your secret key backup can restore access, with a new password.`}
+                hint={`Nyx asks for this password to encrypt your wallet in this browser, and cannot reset it for you. Support will never ask for it or your secret key. At least ${MIN_PASSWORD_LENGTH} characters. If you forget it, only your secret key backup can restore access, with a new password.`}
                 autoComplete="new-password"
               />
               <StrengthMeter
@@ -329,7 +376,7 @@ export default function CreateWalletPage() {
               id="create-confirm-password"
               label="Confirm password"
               required
-              hint="Re-enter the same password to confirm it."
+              hint="Type it again to catch typos. Nyx support will never ask for your password or secret key."
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               error={

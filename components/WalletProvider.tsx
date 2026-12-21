@@ -31,7 +31,8 @@ import {
   startSessionWatchers,
   subscribeSession,
 } from "../lib/wallet/session";
-import { logoutWallet, walletStored } from "../lib/wallet/wallet";
+import { logoutWallet } from "../lib/wallet/wallet";
+import { inspectStoredWallet } from "../lib/wallet/storage";
 import {
   clearSecurityLog,
   recordSecurityEvent,
@@ -80,8 +81,14 @@ function mergeLiveEvents(
   }
   return merged.slice(-MAX_LIVE_EVENTS);
 }
+import { resolveLockReason, type LockReason } from "../lib/auto-lock-ui";
 
-type WalletStatus = "checking" | "none" | "locked" | "unlocked";
+/**
+ * Where the self-custody wallet is in its lifecycle, independent of the
+ * Horizon account state. The gate in `WalletGate` routes on this value.
+ */
+export type WalletStatus =
+  "checking" | "none" | "locked" | "unlocked" | "damaged" | "unavailable";
 
 /** Horizon/account state shown on the dashboard once unlocked. */
 type AccountStatus = "loading" | "ready" | "error";
@@ -113,6 +120,8 @@ interface WalletContextValue {
   /** True when a send draft was cleared because the wallet stayed locked past grace. */
   draftLockExpired: boolean;
   clearDraftLockExpired: () => void;
+  /** Why the last lock happened, for /unlock copy (UI-observable only). */
+  lockReason: LockReason | null;
   /** Lock the session now; the gate routes to /unlock. */
   lock: () => void;
   /** Erase the stored wallet and lock. UI must confirm the backup first. */
@@ -139,6 +148,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   const [watcherState, setWatcherState] = useState<ConnectionState | null>(null);
   const [watcherNotice, setWatcherNotice] = useState<string | null>(null);
   const [liveEvents, setLiveEvents] = useState<WatcherEvent[]>([]);
+  const [lockReason, setLockReason] = useState<LockReason | null>(null);
   const keyRef = useRef<string | null>(null);
   // Security-log recording (issue #25): the previous lifecycle status, so
   // only genuine transitions are recorded (the first sync after mount
@@ -150,6 +160,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   const pendingLockDetailRef = useRef<SecurityEventDetail | null>(null);
   const refreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [draftLockExpired, setDraftLockExpired] = useState(false);
+  const manualLockRef = useRef(false);
   // eslint-disable-next-line react-hooks/refs -- mirror of publicKey for use inside callbacks
   keyRef.current = publicKey;
 
@@ -160,9 +171,16 @@ export function WalletProvider({ children }: { children: ReactNode }) {
 
   /** Recompute lifecycle status from the keystore + session singletons. */
   const readWalletStatus = useCallback((): WalletStatus => {
-    if (!walletStored()) return "none";
-    if (!isUnlocked()) return "locked";
-    return "unlocked";
+    try {
+      const stored = inspectStoredWallet();
+      if (stored.state === "missing") return "none";
+      if (stored.state === "damaged") return "damaged";
+      if (stored.state === "unavailable") return "unavailable";
+      return isUnlocked() ? "unlocked" : "locked";
+    } catch {
+      // A browser that throws on storage access must not crash the app.
+      return "unavailable";
+    }
   }, []);
 
   const refresh = useCallback(
@@ -255,6 +273,16 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       // First sync with no wallet stored: any log present is orphaned
       // from a wallet that is already gone, so clear it too.
       clearSecurityLog();
+    }
+    // UI-only lock reason: inferred from the same visible transition.
+    if (next === "unlocked") {
+      manualLockRef.current = false;
+      setLockReason(null);
+    } else if (prev === "unlocked" && next === "locked") {
+      const tabHidden =
+        typeof document !== "undefined" && document.visibilityState === "hidden";
+      setLockReason(resolveLockReason({ manual: manualLockRef.current, tabHidden }));
+      manualLockRef.current = false;
     }
     pendingLockDetailRef.current = null;
     prevWalletStatusRef.current = next;
@@ -365,7 +393,9 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   const lock = useCallback(() => {
     // Only label the lock "manual" when it will actually transition;
     // otherwise a stale label could misattribute a later auto-lock.
-    if (isUnlocked()) pendingLockDetailRef.current = "manual";
+    const wasUnlocked = isUnlocked();
+    if (wasUnlocked) pendingLockDetailRef.current = "manual";
+    manualLockRef.current = wasUnlocked;
     recordWalletLockedAt();
     lockSession();
   }, []);
@@ -375,6 +405,8 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     clearSendDraft();
     clearWalletLockedAt();
     setDraftLockExpired(false);
+    manualLockRef.current = false;
+    setLockReason(null);
     logoutWallet();
     // Also cleared by the transition to "none" in syncFromSession;
     // repeated here so logout clears even if no transition fired.
@@ -428,6 +460,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       liveEvents,
       draftLockExpired,
       clearDraftLockExpired,
+      lockReason,
       lock,
       logout,
       refresh,
@@ -452,6 +485,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       liveEvents,
       draftLockExpired,
       clearDraftLockExpired,
+      lockReason,
       lock,
       logout,
       refresh,

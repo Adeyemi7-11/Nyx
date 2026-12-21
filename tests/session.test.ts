@@ -5,11 +5,13 @@ import { buildSendTransaction } from "../lib/stellar/payments";
 import {
   INACTIVITY_TIMEOUT_MS,
   WalletLockedError,
+  getInactivityDeadline,
   getPublicKey,
   isUnlocked,
   lockSession,
   signTransactionXdr,
   subscribeSession,
+  subscribeSessionActivity,
   touchSession,
   unlockSession,
 } from "../lib/wallet/session";
@@ -100,6 +102,59 @@ describe("inactivity auto-lock", () => {
     unlockSession(SOURCE_KEYS.secret());
     lockSession();
     expect(() => touchSession()).not.toThrow();
+    expect(isUnlocked()).toBe(false);
+  });
+
+  it("exposes the real inactivity deadline, moves it on touch, clears it on lock", () => {
+    expect(getInactivityDeadline()).toBeNull();
+    unlockSession(SOURCE_KEYS.secret());
+    const first = getInactivityDeadline();
+    expect(first).not.toBeNull();
+    vi.advanceTimersByTime(60_000);
+    touchSession();
+    const second = getInactivityDeadline();
+    expect(second).not.toBeNull();
+    expect(second! - first!).toBe(60_000);
+    lockSession();
+    expect(getInactivityDeadline()).toBeNull();
+  });
+
+  it("notifies read-only activity subscribers on timer resets and lock", () => {
+    const listener = vi.fn();
+    const stop = subscribeSessionActivity(listener);
+    unlockSession(SOURCE_KEYS.secret());
+    expect(listener).toHaveBeenCalledTimes(1);
+    listener.mockClear();
+    touchSession();
+    expect(listener).toHaveBeenCalledTimes(1);
+    listener.mockClear();
+    lockSession();
+    expect(listener).toHaveBeenCalledTimes(1);
+    listener.mockClear();
+    touchSession(); // no-op while locked
+    expect(listener).not.toHaveBeenCalled();
+    stop();
+    unlockSession(SOURCE_KEYS.secret());
+    expect(listener).not.toHaveBeenCalled();
+  });
+
+  it("keeps locking on schedule even if an activity subscriber throws", () => {
+    const stop = subscribeSessionActivity(() => {
+      throw new Error("bad activity listener");
+    });
+    unlockSession(SOURCE_KEYS.secret());
+    expect(() => touchSession()).not.toThrow();
+    vi.advanceTimersByTime(INACTIVITY_TIMEOUT_MS);
+    expect(isUnlocked()).toBe(false);
+    stop();
+  });
+
+  it("keeps the 5-minute schedule through the UI warning window", () => {
+    // UI-observable only: the 30s warning window does not move the lock.
+    unlockSession(SOURCE_KEYS.secret());
+    vi.advanceTimersByTime(INACTIVITY_TIMEOUT_MS - 30_000);
+    expect(isUnlocked()).toBe(true);
+    vi.advanceTimersByTime(30_000);
     expect(isUnlocked()).toBe(false);
   });
 });
