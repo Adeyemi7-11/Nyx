@@ -20,7 +20,7 @@ import {
   validateChallengeTx,
   type Sep10AnchorConfig,
 } from "../lib/anchors/auth";
-import { lockSession, unlockSession } from "../lib/wallet/session";
+import { lockSession, unlockSession } from "../lib/wallet/wallet";
 
 /**
  * SEP-10 tests (issue #56): every validation rule has a failing fixture

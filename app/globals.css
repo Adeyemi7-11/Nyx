@@ -38,6 +38,7 @@ body {
 }
 
 a[href],
+button,
 select {
   display: inline-flex;
   align-items: center;

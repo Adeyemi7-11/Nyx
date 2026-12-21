@@ -8,7 +8,7 @@ import {
   signTransactionXdr,
   subscribeSession,
   WalletLockedError,
-} from "../wallet/session";
+} from "../wallet/wallet";
 
 /**
  * SEP-10 web authentication for anchors (issues #56, #57).

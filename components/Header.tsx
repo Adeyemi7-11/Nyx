@@ -144,7 +144,15 @@ export function Header() {
                 compact
                 className="max-w-[10rem] text-dim dark:text-dim-dark"
               />
-              <Button variant="ghost" onClick={lock}>
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  // Push /unlock so Back lands on the gated dashboard
+                  // (which redirects to /unlock) instead of leaving the app.
+                  window.history.pushState(null, "", "/unlock");
+                  lock();
+                }}
+              >
                 {t("header.lock")}
               </Button>
               <Button
