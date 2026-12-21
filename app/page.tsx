@@ -6,6 +6,7 @@ import { BalanceList } from "../components/BalanceList";
 import { ClaimableBalances } from "../components/ClaimableBalances";
 import { DisplayPreferences } from "../components/DisplayPreferences";
 import { HistoryList } from "../components/HistoryList";
+import { OnboardingChecklist } from "../components/OnboardingChecklist";
 import { Button } from "../components/ui/Button";
 import { useWallet } from "../components/WalletProvider";
 
@@ -57,6 +58,7 @@ export default function DashboardPage() {
           </div>
         </div>
       )}
+      <OnboardingChecklist />
       <BalanceList previouslyFunded={wasFunded} />
       <div className="flex justify-end">
         <Button
