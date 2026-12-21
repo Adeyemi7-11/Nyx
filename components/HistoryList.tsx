@@ -354,7 +354,7 @@ export function HistoryList({
           </Button>
         )}
       </div>
-      <p className="mb-3 text-xs text-dim">
+      <p className="mb-3 text-xs text-dim dark:text-dim-dark">
         Copy receipt shares that one payment&apos;s amount and counterparty with whoever
         you send it to. It does not include your balance or other activity.
       </p>
@@ -364,11 +364,11 @@ export function HistoryList({
 
       {notFunded && (
         <div
-          className="mb-3 rounded-xl border border-blush-200 bg-blush-50 px-3 py-2"
+          className="mb-3 rounded-xl border border-blush-200 bg-blush-50 dark:border-blush-800 dark:bg-blush-900 px-3 py-2"
           role={lifecycle.state === "merged-closed" ? "alert" : "status"}
         >
-          <p className="text-sm font-medium text-ink">{lifecycle.headline}</p>
-          <p className="mt-1 text-sm text-dim">
+          <p className="text-sm font-medium text-ink dark:text-ink-dark">{lifecycle.headline}</p>
+          <p className="mt-1 text-sm text-dim dark:text-dim-dark">
             {entries.length > 0
               ? "The activity below is the last history loaded from Horizon before the account disappeared; it may no longer be current. Nyx will not invent newer rows."
               : "There is no Horizon history to show for an account that does not exist on this network yet. If you just funded it, Horizon may still be catching up."}
@@ -389,7 +389,7 @@ export function HistoryList({
           role="alert"
           className="mb-3 rounded-xl border border-danger/30 bg-danger/5 p-3"
         >
-          <p className="text-sm text-danger">{initialError}</p>
+          <p className="text-sm text-danger dark:text-danger-dark">{initialError}</p>
           <div className="mt-2">
             <Button
               variant="secondary"
@@ -403,7 +403,7 @@ export function HistoryList({
       )}
 
       {loadingInitial && entries.length === 0 && !notFunded && (
-        <p className="mt-2 text-center text-xs text-dim" role="status">
+        <p className="mt-2 text-center text-xs text-dim dark:text-dim-dark" role="status">
           Loading activity…
         </p>
       )}
@@ -411,18 +411,18 @@ export function HistoryList({
       {entries.length > 0 && (
         <HistorySummaryView summary={summary} hasMore={nextCursor !== null} />
       )}
-      {entries.length === 0 && !loadingInitial && !initialError && !notFunded ? (        <p className="text-sm text-dim">No transactions yet on this account.</p>
+      {entries.length === 0 && !loadingInitial && !initialError && !notFunded ? (        <p className="text-sm text-dim dark:text-dim-dark">No transactions yet on this account.</p>
       ) : entries.length === 0 ? null : (
         <div className="flex flex-col gap-5">
           {groups.map((group) => (
             <section key={group.key} aria-labelledby={`history-group-${group.key}`}>
               <h3
                 id={`history-group-${group.key}`}
-                className="mb-1 text-xs font-semibold uppercase tracking-wide text-dim"
+                className="mb-1 text-xs font-semibold uppercase tracking-wide text-dim dark:text-dim-dark"
               >
                 {group.label}
               </h3>
-              <ul className="divide-y divide-blush-200">
+              <ul className="divide-y divide-blush-200 dark:divide-blush-800">
                 {group.entries.map((entry) => {
                   const expanded = expandedIds.includes(entry.id);
                   const headline = formatRowHeadline(entry);
@@ -446,10 +446,10 @@ export function HistoryList({
                             <p
                               className={`break-words text-sm font-medium ${
                                 !entry.successful
-                                  ? "text-danger"
+                                  ? "text-danger dark:text-danger-dark"
                                   : entry.direction === "received"
-                                    ? "text-success"
-                                    : "text-ink"
+                                    ? "text-success dark:text-success-dark"
+                                    : "text-ink dark:text-ink-dark"
                               }`}
                             >
                               {headline}
@@ -467,7 +467,7 @@ export function HistoryList({
                             </Badge>
                           </div>
                           {subline && (
-                            <p className="mt-0.5 break-words text-xs text-dim">
+                            <p className="mt-0.5 break-words text-xs text-dim dark:text-dim-dark">
                               {subline}
                             </p>
                           )}
@@ -478,7 +478,7 @@ export function HistoryList({
                             tabIndex={0}
                             title={formatAbsoluteHistoryTime(entry.createdAt)}
                             aria-label={formatAbsoluteHistoryTime(entry.createdAt)}
-                            className="text-xs text-dim"
+                            className="text-xs text-dim dark:text-dim-dark"
                           >
                             {formatRelativeHistoryTime(entry.createdAt)}
                           </time>
@@ -533,7 +533,7 @@ export function HistoryList({
                         <div className="mt-2 w-full">
                           <label
                             htmlFor={`receipt-${entry.id}`}
-                            className="text-xs text-dim"
+                            className="text-xs text-dim dark:text-dim-dark"
                           >
                             Receipt text. Select it and copy:
                           </label>
@@ -544,7 +544,7 @@ export function HistoryList({
                             rows={10}
                             autoFocus
                             onFocus={(e) => e.currentTarget.select()}
-                            className="mt-1 w-full rounded-xl border border-blush-200 bg-white p-2 font-mono text-xs text-ink"
+                            className="mt-1 w-full rounded-xl border border-blush-200 bg-white p-2 font-mono text-xs text-ink dark:text-ink-dark"
                           />
                         </div>
                       )}
@@ -562,7 +562,7 @@ export function HistoryList({
           role="alert"
           className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-danger/30 bg-danger/5 p-3"
         >
-          <p className="text-xs text-danger">
+          <p className="text-xs text-danger dark:text-danger-dark">
             Could not load older activity: {loadMoreError}
           </p>
           <Button
@@ -590,7 +590,7 @@ export function HistoryList({
       )}
 
       {atEndOfHistory && !notFunded && (
-        <p className="mt-4 text-center text-xs text-dim" role="status">
+        <p className="mt-4 text-center text-xs text-dim dark:text-dim-dark" role="status">
           You&apos;ve reached the beginning of this account&apos;s history.
         </p>
       )}
@@ -618,11 +618,11 @@ function HistorySummaryView({
     <section aria-labelledby="history-summary-title" className="mb-5">
       <h3
         id="history-summary-title"
-        className="mb-1 text-xs font-semibold uppercase tracking-wide text-dim"
+        className="mb-1 text-xs font-semibold uppercase tracking-wide text-dim dark:text-dim-dark"
       >
         Monthly summary
       </h3>
-      <p className="mb-3 text-xs text-dim" aria-live="polite">
+      <p className="mb-3 text-xs text-dim dark:text-dim-dark" aria-live="polite">
         Covers {plural(totalEntries, "loaded entry", "loaded entries")} across{" "}
         {plural(months.length, "month", "months")}.{" "}
         {hasMore
@@ -637,11 +637,11 @@ function HistorySummaryView({
         {months.map((month) => (
           <div key={month.key}>
             <table className="w-full text-left text-sm">
-              <caption className="mb-1 text-left text-sm font-medium text-ink">
+              <caption className="mb-1 text-left text-sm font-medium text-ink dark:text-ink-dark">
                 {month.label}
               </caption>
               <thead>
-                <tr className="text-xs text-dim">
+                <tr className="text-xs text-dim dark:text-dim-dark">
                   <th scope="col" className="py-1 font-medium">
                     Asset
                   </th>
@@ -659,29 +659,29 @@ function HistorySummaryView({
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-blush-200">
+              <tbody className="divide-y divide-blush-200 dark:divide-blush-800">
                 {month.assets.map((asset) => (
                   <tr key={asset.key}>
-                    <th scope="row" className="py-1 font-medium text-ink">
+                    <th scope="row" className="py-1 font-medium text-ink dark:text-ink-dark">
                       <span title={asset.assetIssuer}>{formatAssetLabel(asset)}</span>
                     </th>
-                    <td className="py-1 text-right text-success">
+                    <td className="py-1 text-right text-success dark:text-success-dark">
                       {formatStroops(asset.receivedStroops)}
                     </td>
-                    <td className="py-1 text-right text-ink">
+                    <td className="py-1 text-right text-ink dark:text-ink-dark">
                       {formatStroops(asset.sentStroops)}
                     </td>
-                    <td className="py-1 text-right text-ink">
+                    <td className="py-1 text-right text-ink dark:text-ink-dark">
                       {asset.netStroops > 0n ? "+" : ""}
                       {formatStroops(asset.netStroops)}
                     </td>
-                    <td className="py-1 text-right text-dim">{asset.entryCount}</td>
+                    <td className="py-1 text-right text-dim dark:text-dim-dark">{asset.entryCount}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
             {(month.selfPaymentCount > 0 || month.failedCount > 0) && (
-              <ul className="mt-1 text-xs text-dim">
+              <ul className="mt-1 text-xs text-dim dark:text-dim-dark">
                 {month.assets
                   .filter((asset) => asset.selfPaymentCount > 0)
                   .map((asset) => (

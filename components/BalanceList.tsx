@@ -106,19 +106,19 @@ function AssetMetadataDetails({
         />
       )}
       <div className="min-w-0">
-        {metadata.name && <p className="text-xs font-medium text-ink">{metadata.name}</p>}
+        {metadata.name && <p className="text-xs font-medium text-ink dark:text-ink-dark">{metadata.name}</p>}
         {metadata.description && (
-          <p className="text-xs text-dim">{metadata.description}</p>
+          <p className="text-xs text-dim dark:text-dim-dark">{metadata.description}</p>
         )}
         {(metadata.organizationName || metadata.organizationDescription) && (
-          <p className="text-xs text-dim">
+          <p className="text-xs text-dim dark:text-dim-dark">
             Organisation:{" "}
             {[metadata.organizationName, metadata.organizationDescription]
               .filter(Boolean)
               .join(" — ")}
           </p>
         )}
-        <p className="text-xs text-dim">
+        <p className="text-xs text-dim dark:text-dim-dark">
           Issuer-declared via {metadata.homeDomain} — unverified
           {metadata.stale ? " · cached copy, refresh failed (stale)" : ""}
         </p>
@@ -257,8 +257,8 @@ export function BalanceList({
     return (
       <Card>
         <CardTitle>Balance</CardTitle>
-        <p className="text-sm font-medium text-ink">{lifecycle.headline}</p>
-        <p className="mt-1 text-sm text-dim" role={merged ? "alert" : "status"}>
+        <p className="text-sm font-medium text-ink dark:text-ink-dark">{lifecycle.headline}</p>
+        <p className="mt-1 text-sm text-dim dark:text-dim-dark" role={merged ? "alert" : "status"}>
           {lifecycle.description}
         </p>
         {friendbotAccountUrl(publicKey) && (
@@ -269,16 +269,16 @@ export function BalanceList({
             Fund this account with Friendbot →
           </ExternalLink>
         )}
-        <p className="mt-2 text-sm text-dim">{lifecycle.action}</p>
+        <p className="mt-2 text-sm text-dim dark:text-dim-dark">{lifecycle.action}</p>
         {lifecycle.minimumStartingBalance && (
-          <p className="mt-2 text-xs text-dim">
+          <p className="mt-2 text-xs text-dim dark:text-dim-dark">
             Minimum starting balance: {lifecycle.minimumStartingBalance} XLM (2 ×{" "}
             {lifecycle.baseReserve} XLM base reserve
             {lifecycle.estimatedReserve ? ", estimated" : ""}).
           </p>
         )}
-        <p className="mt-3 break-all font-mono text-xs text-ink">{publicKey}</p>
-        <p className="mt-1 text-xs text-dim">
+        <p className="mt-3 break-all font-mono text-xs text-ink dark:text-ink-dark">{publicKey}</p>
+        <p className="mt-1 text-xs text-dim dark:text-dim-dark">
           This public address is safe to share; the QR code for it is on the Receive
           screen. Never share your secret key or seed phrase.
         </p>
@@ -311,7 +311,7 @@ export function BalanceList({
           )}
         </div>
         {stellarConfig.friendbotUrl && (
-          <p className="mt-2 text-xs text-dim">
+          <p className="mt-2 text-xs text-dim dark:text-dim-dark">
             Friendbot is testnet-only play money with no real value. It never appears on
             mainnet.
             {merged
@@ -320,7 +320,7 @@ export function BalanceList({
           </p>
         )}
         {message && (
-          <p className="mt-2 text-sm text-dim" role="status">
+          <p className="mt-2 text-sm text-dim dark:text-dim-dark" role="status">
             {message}
           </p>
         )}
@@ -334,35 +334,35 @@ export function BalanceList({
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <CardTitle>Balance</CardTitle>
         {status === "loading" && balances.length > 0 && (
-          <span role="status" aria-live="polite" className="text-xs text-dim">
+          <span role="status" aria-live="polite" className="text-xs text-dim dark:text-dim-dark">
             Refreshing…
           </span>
         )}
       </div>
       {status === "error" && error && (
-        <p className="mb-3 text-sm text-danger" role="alert">
+        <p className="mb-3 text-sm text-danger dark:text-danger-dark" role="alert">
           Could not load balances: {error}
         </p>
       )}
       {(lifecycle.state === "funded-below-reserve" || lifecycle.exactlyAtReserve) &&
         status !== "error" && (
           <div
-            className="mb-3 rounded-xl border border-blush-200 bg-blush-50 px-3 py-2"
+            className="mb-3 rounded-xl border border-blush-200 bg-blush-50 dark:border-blush-800 dark:bg-blush-900 px-3 py-2"
             role={lifecycle.state === "funded-below-reserve" ? "alert" : "status"}
           >
-            <p className="text-sm font-medium text-ink">{lifecycle.headline}</p>
-            <p className="mt-1 text-sm text-dim">{lifecycle.description}</p>
-            <p className="mt-1 text-sm text-dim">{lifecycle.action}</p>
+            <p className="text-sm font-medium text-ink dark:text-ink-dark">{lifecycle.headline}</p>
+            <p className="mt-1 text-sm text-dim dark:text-dim-dark">{lifecycle.description}</p>
+            <p className="mt-1 text-sm text-dim dark:text-dim-dark">{lifecycle.action}</p>
           </div>
         )}
       {status === "loading" && balances.length === 0 ? (
-        <p className="text-sm text-dim" role="status">
+        <p className="text-sm text-dim dark:text-dim-dark" role="status">
           Loading balances…
         </p>
       ) : balances.length === 0 && status !== "error" ? (
-        <p className="text-sm text-dim">No assets yet.</p>
+        <p className="text-sm text-dim dark:text-dim-dark">No assets yet.</p>
       ) : (
-        <ul className="divide-y divide-blush-200">
+        <ul className="divide-y divide-blush-200 dark:divide-blush-800">
           {balances.map((b) => {
             const isXlm = b.assetCode === "native";
             const available = b.available ?? b.total;
@@ -376,7 +376,7 @@ export function BalanceList({
               <li key={`${b.assetCode}-${b.assetIssuer ?? "xlm"}`} className="py-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <span className="text-sm font-medium text-ink">
+                    <span className="text-sm font-medium text-ink dark:text-ink-dark">
                       {isXlm ? "XLM" : b.assetCode}
                     </span>
                     {!isXlm && (
@@ -385,11 +385,11 @@ export function BalanceList({
                   </div>
                   <div className="min-w-0 text-right">
                     <p
-                      className={`text-sm font-medium ${availablePositive ? "text-ink" : "text-dim"}`}
+                      className={`text-sm font-medium ${availablePositive ? "text-ink dark:text-ink-dark" : "text-dim dark:text-dim-dark"}`}
                     >
                       {available} {isXlm ? "XLM" : b.assetCode} available
                     </p>
-                    <p className="text-xs text-dim">of {b.total} total</p>
+                    <p className="text-xs text-dim dark:text-dim-dark">of {b.total} total</p>
                   </div>
                   <button
                     type="button"
@@ -415,7 +415,7 @@ export function BalanceList({
                     <summary className="cursor-pointer py-1 text-xs font-medium text-blush-700 underline underline-offset-2">
                       Why isn&apos;t it all available?
                     </summary>
-                    <dl className="mt-2 space-y-1 text-xs text-dim">
+                    <dl className="mt-2 space-y-1 text-xs text-dim dark:text-dim-dark">
                       <div className="flex justify-between">
                         <dt>Total</dt>
                         <dd>{assetBreakdown.total}</dd>
@@ -466,12 +466,12 @@ export function BalanceList({
                         <dt>Committed to open offers (selling liabilities)</dt>
                         <dd>−{assetBreakdown.sellingLiabilities}</dd>
                       </div>
-                      <div className="flex justify-between font-medium text-ink">
+                      <div className="flex justify-between font-medium text-ink dark:text-ink-dark">
                         <dt>Available to send</dt>
                         <dd>{assetBreakdown.available}</dd>
                       </div>
                       {assetBreakdown.shortfallStroops > 0n && (
-                        <p className="text-danger" role="alert">
+                        <p className="text-danger dark:text-danger-dark" role="alert">
                           Reserves and offer commitments exceed this balance by{" "}
                           {assetBreakdown.shortfall}, so nothing is available to send
                           until offers are cancelled or the account is funded.
@@ -492,7 +492,7 @@ export function BalanceList({
         </ul>
       )}
       {reserve && (
-        <p className="mt-3 text-xs text-dim">
+        <p className="mt-3 text-xs text-dim dark:text-dim-dark">
           Minimum balance: {reserve.totalReserved} XLM ({reserve.baseReserveXlm} account +{" "}
           {reserve.perEntryReserveXlm} XLM per sub-entry × {reserve.subentryCount}
           {reserve.estimated ? ", estimated" : ""}). Reserved XLM can&apos;t be sent but

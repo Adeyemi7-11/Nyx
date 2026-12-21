@@ -8,6 +8,7 @@ import { useWallet } from "./WalletProvider";
 import { Button } from "./ui/Button";
 import { Dialog } from "./ui/Dialog";
 import { AddressFingerprint } from "./AddressFingerprint";
+import { ThemeToggle } from "./ThemeToggle";
 import { stellarConfig } from "../lib/stellar/config";
 import { RpcHealthBadge } from "./RpcHealthBadge";
 
@@ -63,7 +64,7 @@ export function Header() {
   };
 
   return (
-    <header className="border-b border-blush-200 bg-white">
+    <header className="border-b border-blush-200 bg-white dark:border-blush-800 dark:bg-blush-900">
       <div className="mx-auto flex w-full max-w-3xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3">
         <div className="flex items-center gap-6">
           <Link href="/" className="text-xl font-bold tracking-tight text-blush-700">
@@ -92,8 +93,9 @@ export function Header() {
           )}
         </div>
         <div className="flex flex-wrap items-center gap-3">
+          <ThemeToggle />
           <RpcHealthBadge />
-          <span className="rounded-full bg-blush-100 px-2.5 py-0.5 text-xs font-medium text-blush-700">
+          <span className="rounded-full bg-blush-100 px-2.5 py-0.5 text-xs font-medium text-blush-700 dark:bg-blush-800 dark:text-blush-300">
             {stellarConfig.name}
           </span>
           {publicKey && (
@@ -127,7 +129,7 @@ export function Header() {
       {!isCreate && walletStatus === "unlocked" && (
         <nav
           aria-label="Mobile navigation"
-          className="flex items-center gap-1 overflow-x-auto border-t border-blush-200 px-4 py-2 sm:hidden"
+          className="flex items-center gap-1 overflow-x-auto border-t border-blush-200 px-4 dark:border-blush-800 py-2 sm:hidden"
         >
           {TABS.map((tab) => (
             <Link

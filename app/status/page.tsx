@@ -49,7 +49,7 @@ const BUILD_COMMIT = process.env.NEXT_PUBLIC_COMMIT_SHA ?? "local";
 type CheckState = "idle" | "checking" | "ok" | "error";
 
 function persistenceTone(p: StorageHealth["persistence"]): string {
-  return p === "persisted" ? "text-success" : p === "denied" ? "text-danger" : "text-dim";
+  return p === "persisted" ? "text-success dark:text-success-dark" : p === "denied" ? "text-danger dark:text-danger-dark" : "text-dim dark:text-dim-dark";
 }
 function persistenceLabel(p: StorageHealth["persistence"]): string {
   return {
@@ -94,7 +94,7 @@ function LocalDataPanel() {
     return (
       <Card>
         <CardTitle>Local data</CardTitle>
-        <p className="text-sm text-dim" role="status">
+        <p className="text-sm text-dim dark:text-dim-dark" role="status">
           Storage is unavailable in this browser context (private/incognito mode or
           content-blocking). No wallet data is stored here; preferences cannot be cleared.
         </p>
@@ -122,13 +122,13 @@ function LocalDataPanel() {
   return (
     <Card>
       <CardTitle>Local data</CardTitle>
-      <p className="text-sm text-dim">
+      <p className="text-sm text-dim dark:text-dim-dark">
         Everything Nyx keeps in your browser&apos;s localStorage. Sizes are approximate
         (UTF-16 bytes). Values are never shown here.
       </p>
 
       {entries.length === 0 ? (
-        <p className="mt-4 text-sm text-dim" role="status">
+        <p className="mt-4 text-sm text-dim dark:text-dim-dark" role="status">
           Nothing is stored locally right now.
         </p>
       ) : (
@@ -143,11 +143,11 @@ function LocalDataPanel() {
               className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 py-3"
             >
               <div className="min-w-0 flex-1">
-                <p className="break-all font-mono text-xs font-medium text-ink">
+                <p className="break-all font-mono text-xs font-medium text-ink dark:text-ink-dark">
                   {entry.key}
                 </p>
                 {entry.isKeystore ? (
-                  <p className="mt-0.5 text-xs text-dim">
+                  <p className="mt-0.5 text-xs text-dim dark:text-dim-dark">
                     {entry.purpose}{" "}
                     {entry.removalPath && (
                       <Link
@@ -159,13 +159,13 @@ function LocalDataPanel() {
                     )}
                   </p>
                 ) : entry.purpose ? (
-                  <p className="mt-0.5 text-xs text-dim">{entry.purpose}</p>
+                  <p className="mt-0.5 text-xs text-dim dark:text-dim-dark">{entry.purpose}</p>
                 ) : (
                   <p className="mt-0.5 text-xs text-dim italic">
                     Unknown key — name and size only; value not shown.
                   </p>
                 )}
-                <p className="mt-0.5 text-xs text-dim">{entry.sizeLabel}</p>
+                <p className="mt-0.5 text-xs text-dim dark:text-dim-dark">{entry.sizeLabel}</p>
               </div>
 
               <div className="shrink-0">
@@ -213,11 +213,11 @@ function LocalDataPanel() {
               aria-label="Confirm clear all non-secret data"
               className="rounded-xl border border-danger bg-white p-4"
             >
-              <p className="text-sm font-medium text-ink">Clear all non-secret data?</p>
-              <p className="mt-1 text-xs text-dim">
+              <p className="text-sm font-medium text-ink dark:text-ink-dark">Clear all non-secret data?</p>
+              <p className="mt-1 text-xs text-dim dark:text-dim-dark">
                 This will remove preferences, recent contract calls, and pending anchor
                 sessions — but{" "}
-                <strong className="font-semibold text-ink">
+                <strong className="font-semibold text-ink dark:text-ink-dark">
                   not your encrypted wallet
                 </strong>
                 . The wallet stays in its current lock state; nothing will log you out.
@@ -242,7 +242,7 @@ function LocalDataPanel() {
           )}
 
           {clearAllState === "done" && (
-            <p role="status" aria-live="polite" className="text-sm text-success">
+            <p role="status" aria-live="polite" className="text-sm text-success dark:text-success-dark">
               {clearedCount === 0
                 ? "Nothing to clear — no non-secret data was stored."
                 : `Cleared ${clearedCount} entr${clearedCount === 1 ? "y" : "ies"}. Your wallet is untouched.`}
@@ -484,40 +484,40 @@ export default function StatusPage() {
       <DisplayPreferences />
       <Card>
         <CardTitle>Status</CardTitle>
-        <p className="text-sm text-dim">
+        <p className="text-sm text-dim dark:text-dim-dark">
           What this build talks to. Useful when reporting a network problem: include the
           network and commit below.
         </p>
         <dl className="mt-4 space-y-2 text-sm">
           <div className="flex flex-wrap justify-between gap-2">
-            <dt className="text-dim">Network</dt>
-            <dd className="font-medium text-ink">{stellarConfig.name}</dd>
+            <dt className="text-dim dark:text-dim-dark">Network</dt>
+            <dd className="font-medium text-ink dark:text-ink-dark">{stellarConfig.name}</dd>
           </div>
           <div className="flex flex-wrap justify-between gap-2">
-            <dt className="text-dim">Horizon</dt>
-            <dd className="break-all font-mono text-xs text-ink">
+            <dt className="text-dim dark:text-dim-dark">Horizon</dt>
+            <dd className="break-all font-mono text-xs text-ink dark:text-ink-dark">
               {stellarConfig.horizonUrl}
             </dd>
           </div>
           <div className="flex flex-wrap justify-between gap-2">
-            <dt className="text-dim">Network passphrase</dt>
-            <dd className="break-all font-mono text-xs text-ink">
+            <dt className="text-dim dark:text-dim-dark">Network passphrase</dt>
+            <dd className="break-all font-mono text-xs text-ink dark:text-ink-dark">
               {stellarConfig.networkPassphrase}
             </dd>
           </div>
           <div className="flex flex-wrap justify-between gap-2">
-            <dt className="text-dim">Explorer</dt>
-            <dd className="break-all font-mono text-xs text-ink">
+            <dt className="text-dim dark:text-dim-dark">Explorer</dt>
+            <dd className="break-all font-mono text-xs text-ink dark:text-ink-dark">
               {stellarConfig.explorerBaseUrl}
             </dd>
           </div>
           <div className="flex flex-wrap justify-between gap-2">
-            <dt className="text-dim">Build commit</dt>
-            <dd className="font-mono text-xs text-ink">{BUILD_COMMIT}</dd>
+            <dt className="text-dim dark:text-dim-dark">Build commit</dt>
+            <dd className="font-mono text-xs text-ink dark:text-ink-dark">{BUILD_COMMIT}</dd>
           </div>
           <div className="flex flex-wrap justify-between gap-2">
-            <dt className="text-dim">Request timeout</dt>
-            <dd className="font-mono text-xs text-ink">
+            <dt className="text-dim dark:text-dim-dark">Request timeout</dt>
+            <dd className="font-mono text-xs text-ink dark:text-ink-dark">
               {Math.round(HORIZON_TIMEOUT_MS / 1000)}s
             </dd>
           </div>
@@ -527,7 +527,7 @@ export default function StatusPage() {
       {publicKey && (
         <Card>
           <CardTitle>Account nickname</CardTitle>
-          <p className="mb-3 text-sm text-dim">
+          <p className="mb-3 text-sm text-dim dark:text-dim-dark">
             This nickname stays in this browser and is tied to this wallet. Your
             public address remains the account identity.
           </p>
@@ -572,11 +572,11 @@ export default function StatusPage() {
 
       <Card>
         <CardTitle>Copy diagnostics</CardTitle>
-        <p className="text-sm text-dim">
+        <p className="text-sm text-dim dark:text-dim-dark">
           Review this redacted bundle before sharing. It never includes secrets, keystore
           data, balances, or history. Your public key is excluded unless you opt in.
         </p>
-        <label className="mt-3 flex items-center gap-2 text-sm text-ink">
+        <label className="mt-3 flex items-center gap-2 text-sm text-ink dark:text-ink-dark">
           <input
             type="checkbox"
             checked={includePublicKey}
@@ -587,7 +587,7 @@ export default function StatusPage() {
         <textarea
           ref={previewRef}
           aria-label="Diagnostics preview"
-          className="mt-3 min-h-56 w-full rounded-md border border-line bg-surface p-3 font-mono text-xs text-ink"
+          className="mt-3 min-h-56 w-full rounded-md border border-line bg-surface p-3 font-mono text-xs text-ink dark:text-ink-dark"
           value={diagnostics}
           readOnly
           onFocus={(event) => event.currentTarget.select()}
@@ -598,7 +598,7 @@ export default function StatusPage() {
           </Button>
         </div>
         {copyMessage && (
-          <p aria-live="polite" className="mt-3 text-sm text-dim">
+          <p aria-live="polite" className="mt-3 text-sm text-dim dark:text-dim-dark">
             {copyMessage}
           </p>
         )}
@@ -606,7 +606,7 @@ export default function StatusPage() {
 
       <Card>
         <CardTitle>Horizon reachability</CardTitle>
-        <p className="text-sm text-dim">
+        <p className="text-sm text-dim dark:text-dim-dark">
           Makes one request to the Horizon endpoint above, from this browser.
         </p>
         <div className="mt-3">
@@ -618,7 +618,7 @@ export default function StatusPage() {
           <p
             aria-live="polite"
             className={`mt-3 text-sm ${
-              state === "error" ? "text-danger" : "text-success"
+              state === "error" ? "text-danger dark:text-danger-dark" : "text-success dark:text-success-dark"
             }`}
           >
             {detail}
@@ -628,7 +628,7 @@ export default function StatusPage() {
 
       <Card>
         <CardTitle>Public account summary</CardTitle>
-        <p className="text-sm text-dim">
+        <p className="text-sm text-dim dark:text-dim-dark">
           Download a JSON snapshot of your public address, balances, and trustlines. It
           contains no secret and is safe to share for support, but whoever receives it can
           see your balances.
@@ -639,12 +639,12 @@ export default function StatusPage() {
           </Button>
         </div>
         {!canExport && (
-          <p className="mt-3 text-sm text-dim">
+          <p className="mt-3 text-sm text-dim dark:text-dim-dark">
             Unlock the wallet and wait for balances to load before exporting.
           </p>
         )}
         {exportError && (
-          <p aria-live="polite" className="mt-3 text-sm text-danger">
+          <p aria-live="polite" className="mt-3 text-sm text-danger dark:text-danger-dark">
             {exportError}
           </p>
         )}
@@ -654,17 +654,17 @@ export default function StatusPage() {
 
       <Card>
         <CardTitle>Browser storage health</CardTitle>
-        <p className="text-sm text-dim">
+        <p className="text-sm text-dim dark:text-dim-dark">
           Your encrypted wallet lives in this browser&apos;s local storage. Browsers may
           evict non-persistent site data under storage pressure. This panel checks
           browser-level storage metadata only and never reads your keystore.
         </p>
         <dl className="mt-4 space-y-2 text-sm">
           <div className="flex flex-wrap justify-between gap-2">
-            <dt className="text-dim">Persistence</dt>
+            <dt className="text-dim dark:text-dim-dark">Persistence</dt>
             <dd
               className={`font-medium ${
-                storageHealth ? persistenceTone(storageHealth.persistence) : "text-dim"
+                storageHealth ? persistenceTone(storageHealth.persistence) : "text-dim dark:text-dim-dark"
               }`}
             >
               {storageHealth
@@ -673,9 +673,9 @@ export default function StatusPage() {
             </dd>
           </div>
           <div className="flex flex-wrap justify-between gap-2">
-            <dt className="text-dim">Usage</dt>
+            <dt className="text-dim dark:text-dim-dark">Usage</dt>
             <dd
-              className="font-mono text-xs text-ink"
+              className="font-mono text-xs text-ink dark:text-ink-dark"
               title={
                 storageHealth?.quota.usageBytes !== null &&
                 storageHealth?.quota.usageBytes !== undefined
@@ -693,9 +693,9 @@ export default function StatusPage() {
             </dd>
           </div>
           <div className="flex flex-wrap justify-between gap-2">
-            <dt className="text-dim">Quota</dt>
+            <dt className="text-dim dark:text-dim-dark">Quota</dt>
             <dd
-              className="font-mono text-xs text-ink"
+              className="font-mono text-xs text-ink dark:text-ink-dark"
               title={
                 storageHealth?.quota.quotaBytes !== null &&
                 storageHealth?.quota.quotaBytes !== undefined
@@ -738,12 +738,12 @@ export default function StatusPage() {
         </div>
 
         {persistNote && (
-          <p aria-live="polite" className="mt-3 text-sm text-dim">
+          <p aria-live="polite" className="mt-3 text-sm text-dim dark:text-dim-dark">
             {persistNote}
           </p>
         )}
 
-        <p className="mt-3 text-xs text-dim">
+        <p className="mt-3 text-xs text-dim dark:text-dim-dark">
           Persistent storage asks the browser not to evict this site&apos;s data
           automatically, but it is not a guarantee — you or your browser can still clear
           site data at any time. Always keep your secret-key backup stored safely offline.

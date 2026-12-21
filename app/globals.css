@@ -29,7 +29,7 @@ html[data-density="compact"] {
 }
 
 body {
-  @apply bg-blush-50 text-ink antialiased;
+  @apply bg-blush-50 text-ink antialiased dark:bg-blush-950 dark:text-ink-dark;
   overflow-x: clip;
 }
 

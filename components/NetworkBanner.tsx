@@ -24,12 +24,12 @@ export function NetworkBanner() {
       aria-label="Network notice"
       className={`border-b px-4 py-1.5 text-center text-xs ${
         isTestnet
-          ? "border-blush-200 bg-blush-100 text-ink"
-          : "border-danger/30 bg-danger/10 text-danger"
+          ? "border-blush-200 bg-blush-100 text-ink dark:text-ink-dark"
+          : "border-danger/30 bg-danger/10 text-danger dark:text-danger-dark"
       }`}
     >
       <span className="font-semibold uppercase tracking-wide">{stellarConfig.name}</span>
-      <span className="mx-2 text-dim" aria-hidden="true">
+      <span className="mx-2 text-dim dark:text-dim-dark" aria-hidden="true">
         ·
       </span>
       {isTestnet ? (
@@ -41,7 +41,7 @@ export function NetworkBanner() {
           Real funds. Transactions are irreversible — double-check every address.
         </span>
       )}
-      <span className="mx-2 text-dim" aria-hidden="true">
+      <span className="mx-2 text-dim dark:text-dim-dark" aria-hidden="true">
         ·
       </span>
       <ExternalLink
@@ -52,7 +52,7 @@ export function NetworkBanner() {
       </ExternalLink>
       {stellarConfig.friendbotUrl && (
         <>
-          <span className="mx-2 text-dim" aria-hidden="true">
+          <span className="mx-2 text-dim dark:text-dim-dark" aria-hidden="true">
             ·
           </span>
           <ExternalLink
@@ -63,7 +63,7 @@ export function NetworkBanner() {
           </ExternalLink>
         </>
       )}
-      <span className="mx-2 text-dim" aria-hidden="true">
+      <span className="mx-2 text-dim dark:text-dim-dark" aria-hidden="true">
         ·
       </span>
       <Link

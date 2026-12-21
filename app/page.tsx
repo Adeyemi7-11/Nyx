@@ -45,7 +45,7 @@ export default function DashboardPage() {
       </p>
       {status === "error" && error && (
         <div role="alert" className="rounded-xl border border-danger/30 bg-danger/5 p-4">
-          <p className="text-sm text-danger">{error}</p>
+          <p className="text-sm text-danger dark:text-danger-dark">{error}</p>
           <div className="mt-2">
             <Button
               variant="secondary"

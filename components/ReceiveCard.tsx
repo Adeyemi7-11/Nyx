@@ -65,14 +65,14 @@ export function ReceiveCard() {
       <CardTitle>Receive on {stellarConfig.name}</CardTitle>
       {showLifecycle && (
         <div
-          className="mb-4 rounded-xl border border-blush-200 bg-blush-50 px-4 py-3 text-left"
+          className="mb-4 rounded-xl border border-blush-200 bg-blush-50 dark:border-blush-800 dark:bg-blush-900 px-4 py-3 text-left"
           role={lifecycle.state === "merged-closed" ? "alert" : "status"}
         >
-          <p className="text-sm font-medium text-ink">{lifecycle.headline}</p>
-          <p className="mt-1 text-sm text-dim">{lifecycle.description}</p>
-          <p className="mt-1 text-sm text-dim">{lifecycle.action}</p>
+          <p className="text-sm font-medium text-ink dark:text-ink-dark">{lifecycle.headline}</p>
+          <p className="mt-1 text-sm text-dim dark:text-dim-dark">{lifecycle.description}</p>
+          <p className="mt-1 text-sm text-dim dark:text-dim-dark">{lifecycle.action}</p>
           {lifecycle.minimumStartingBalance && (
-            <p className="mt-2 text-xs text-dim">
+            <p className="mt-2 text-xs text-dim dark:text-dim-dark">
               Minimum starting balance: {lifecycle.minimumStartingBalance} XLM (2 ×{" "}
               {lifecycle.baseReserve} XLM base reserve
               {lifecycle.estimatedReserve ? ", estimated" : ""}). The QR code and address
@@ -109,7 +109,7 @@ export function ReceiveCard() {
         />
       </div>
       {accountLabel && (
-        <p className="mb-1 text-sm font-semibold text-ink">{accountLabel}</p>
+        <p className="mb-1 text-sm font-semibold text-ink dark:text-ink-dark">{accountLabel}</p>
       )}
             <AddressFingerprint address={publicKey} className="mt-4 text-left" />
       <div className="mt-4 flex justify-center gap-3">
@@ -123,7 +123,7 @@ export function ReceiveCard() {
           View account →
         </ExternalLink>
       </div>
-      <p className="mt-5 rounded-xl bg-blush-100 px-4 py-3 text-xs text-ink">
+      <p className="mt-5 rounded-xl bg-blush-100 px-4 py-3 text-xs text-ink dark:text-ink-dark">
         Only send <strong>Stellar assets</strong> to this address. Coins from other
         networks (Bitcoin, Ethereum, …) cannot be recovered — the Stellar network is the
         only thing Nyx can see.

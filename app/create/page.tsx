@@ -141,7 +141,7 @@ export default function CreateWalletPage() {
   return (
     <div className="mx-auto flex max-w-md flex-col gap-5">
       {replacing && stage === "choice" && (
-        <div className="rounded-xl border border-danger/30 bg-danger/5 p-4 text-sm text-ink">
+        <div className="rounded-xl border border-danger/30 bg-danger/5 p-4 text-sm text-ink dark:text-ink-dark">
           This browser already holds a wallet. Creating or importing a new one
           <span className="font-medium"> replaces and erases it</span> — make sure the
           current wallet&apos;s secret key is backed up first.{" "}
@@ -158,11 +158,11 @@ export default function CreateWalletPage() {
       {stage === "choice" && (
         <Card>
           <CardTitle>Set up your wallet</CardTitle>
-          <p className="text-sm text-dim">
+          <p className="text-sm text-dim dark:text-dim-dark">
             Nyx generates its own keys and stores them encrypted with a password you
             choose. No browser extension is involved.
           </p>
-          <p className="mt-2 text-sm text-dim">
+          <p className="mt-2 text-sm text-dim dark:text-dim-dark">
             There is no Nyx account and no password reset. Your password only unlocks the
             copy stored in this browser; your secret key backup (starts with S, 56
             characters) is the only way to restore the wallet on another device or after a
@@ -188,7 +188,7 @@ export default function CreateWalletPage() {
       {stage === "backup" && publicKey && secretKey && (
         <Card>
           <CardTitle>Your new wallet — write this down now</CardTitle>
-          <p className="text-sm text-ink">
+          <p className="text-sm text-ink dark:text-ink-dark">
             This is the <span className="font-medium">only time</span> Nyx will show your
             secret key — it cannot be shown or exported again later, even while the wallet
             is unlocked. Anyone with this key controls the account. Keep the backup
@@ -204,7 +204,7 @@ export default function CreateWalletPage() {
               danger
             />
           </div>
-          <label className="mt-4 flex items-start gap-2 text-sm text-ink">
+          <label className="mt-4 flex items-start gap-2 text-sm text-ink dark:text-ink-dark">
             <input
               type="checkbox"
               checked={confirmedBackup}
@@ -227,7 +227,7 @@ export default function CreateWalletPage() {
             {mode === "create" ? "Choose your password" : "Import and protect your key"}
           </CardTitle>
           {mode === "import" && (
-            <p className="mb-4 text-sm text-dim">
+            <p className="mb-4 text-sm text-dim dark:text-dim-dark">
               Importing restores the account this secret key controls and replaces any
               wallet stored in this browser. Choose a password for this browser&apos;s
               copy — it does not need to match any password used elsewhere.
@@ -273,7 +273,7 @@ export default function CreateWalletPage() {
               }
               autoComplete="new-password"
             />
-            {error && <p className="text-sm text-danger">{error}</p>}
+            {error && <p className="text-sm text-danger dark:text-danger-dark">{error}</p>}
             <div className="flex gap-3">
               {mode === "import" && (
                 <Button variant="secondary" onClick={() => setStage("choice")}>
@@ -288,7 +288,7 @@ export default function CreateWalletPage() {
                     : "Create wallet"}
               </Button>
             </div>
-            <p className="text-xs text-dim">
+            <p className="text-xs text-dim dark:text-dim-dark">
               Encryption runs in your browser (AES-GCM, 600,000 key-derivation steps),
               which takes a second or two.
             </p>
@@ -321,11 +321,11 @@ function ReadOnlyField({
   };
   return (
     <div className="mt-4">
-      <p className="text-sm font-medium text-ink">{label}</p>
+      <p className="text-sm font-medium text-ink dark:text-ink-dark">{label}</p>
       <div className="mt-1 flex items-center gap-2">
         <code
           className={`flex-1 break-all rounded-xl border bg-blush-50 p-3 font-mono text-xs ${
-            danger ? "border-danger/40 text-danger" : "border-blush-200 text-ink"
+            danger ? "border-danger/40 text-danger dark:text-danger-dark" : "border-blush-200 text-ink dark:text-ink-dark"
           }`}
         >
           {value}
@@ -362,10 +362,10 @@ function StrengthMeter({
                 />
               ))}
             </div>
-            <span className="text-xs font-medium text-dim">Strength: {label}</span>
+            <span className="text-xs font-medium text-dim dark:text-dim-dark">Strength: {label}</span>
           </div>
           {suggestions.length > 0 && (
-            <ul className="mt-1.5 list-disc space-y-0.5 pl-4 text-xs text-dim">
+            <ul className="mt-1.5 list-disc space-y-0.5 pl-4 text-xs text-dim dark:text-dim-dark">
               {suggestions.map((tip) => (
                 <li key={tip}>{tip}</li>
               ))}
