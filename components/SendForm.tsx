@@ -6,6 +6,7 @@ import { Card, CardTitle } from "./ui/Card";
 import { Button } from "./ui/Button";
 import { ExternalLink } from "./ui/ExternalLink";
 import { Input } from "./ui/Input";
+import { FormErrorSummary } from "./ui/FormErrorSummary";
 import { useWallet } from "./WalletProvider";
 import {
   buildSendTransaction,
@@ -142,6 +143,7 @@ export function SendForm() {
   const [copiedReceipt, setCopiedReceipt] = useState(false);
   const [receiptCopyFallback, setReceiptCopyFallback] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const errorSummaryRef = useRef<HTMLDivElement>(null);
   const [stage, setStage] = useState<"form" | "review" | "sending" | "done">("form");
   const [feeXlm, setFeeXlm] = useState<string | null>(null);
   const [feeStroops, setFeeStroops] = useState<string | null>(null);
@@ -474,7 +476,10 @@ export function SendForm() {
 
   const goToReview = async () => {
     setError(null);
-    if (!validateFields()) return;
+    if (!validateFields()) {
+      setTimeout(() => errorSummaryRef.current?.focus(), 0);
+      return;
+    }
     // Freshness is enforced here, not just at typing time: re-resolve on
     // entering review and block if the answer moved since confirmation.
     if (!(await recheckFederation())) return;
@@ -828,9 +833,28 @@ export function SendForm() {
   return (
     <Card>
       <CardTitle>Send on {stellarConfig.name}</CardTitle>
-      <div className="flex flex-col gap-4">
+      <form
+        className="flex flex-col gap-4"
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          void goToReview();
+        }}
+      >
+        <FormErrorSummary
+          ref={errorSummaryRef}
+          errors={Object.entries(fieldErrors)
+            .filter(([, message]) => Boolean(message))
+            .map(([field, message]) => ({ fieldId: `send-${field}`, message }))}
+        />
         <Input
+          id="send-destination"
           label="Destination address"
+          required
+          autoComplete="off"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
           placeholder="G… or name*domain"
           value={destination}
           list="nyx-contact-addresses"
@@ -866,7 +890,10 @@ export function SendForm() {
         </datalist>
         <div className="flex flex-wrap items-center gap-2">
           {contacts.length > 0 && (
+            <>
+            <label htmlFor="send-saved-contact" className="sr-only">Saved contacts</label>
             <select
+              id="send-saved-contact"
               aria-label="Saved contacts"
               value={selectedContact?.id ?? ""}
               onChange={(e) => {
@@ -882,8 +909,9 @@ export function SendForm() {
                 </option>
               ))}
             </select>
+            </>
           )}
-          <Button variant="secondary" onClick={() => setShowAddressBook((open) => !open)}>
+          <Button type="button" variant="secondary" onClick={() => setShowAddressBook((open) => !open)}>
             {showAddressBook ? "Close address book" : "Address book"}
           </Button>
           {scannerSupported === true && (
@@ -959,8 +987,9 @@ export function SendForm() {
               points. Check the domain spelling and the full account id against who you
               mean to pay — a lookalike domain resolves to someone else&apos;s account.
             </p>
-            <label className="mt-3 flex items-start gap-2 text-sm text-ink dark:text-ink-dark">
+            <label htmlFor="send-federation-confirmed" className="mt-3 flex items-start gap-2 text-sm text-ink dark:text-ink-dark">
               <input
+                id="send-federation-confirmed"
                 type="checkbox"
                 checked={federation.confirmed}
                 onChange={(e) =>
@@ -980,11 +1009,11 @@ export function SendForm() {
           </div>
         )}
         <div className="flex flex-col gap-1">
-          <label htmlFor="asset" className="text-sm font-medium text-ink dark:text-ink-dark">
+          <label htmlFor="send-asset" className="text-sm font-medium text-ink dark:text-ink-dark">
             Asset
           </label>
           <select
-            id="asset"
+            id="send-asset"
             value={assetKey}
             onChange={(e) => setAssetKey(e.target.value)}
             className="rounded-xl border border-blush-200 bg-white px-3 py-2 text-sm text-ink outline-none focus:ring-2 focus:ring-blush-400"
@@ -998,7 +1027,10 @@ export function SendForm() {
           </select>
         </div>
         <Input
+          id="send-amount"
           label="Amount"
+          required
+          autoComplete="off"
           placeholder="0.0000000"
           inputMode="decimal"
           value={amount}
@@ -1007,7 +1039,7 @@ export function SendForm() {
             setManualAmount(e.target.value);
           }}
           error={fieldErrors.amount}
-          hint={`Available to send: ${spendable} of ${selected?.balance.total ?? "0"} total${selected?.balance.assetCode === "native" && reserve ? ` (${reserve.totalReserved} XLM minimum balance${reserve.estimated ? ", estimated" : ""} plus offer commitments are not sendable)` : selected?.balance.sellingLiabilities && selected.balance.sellingLiabilities !== "0" ? ` (${selected.balance.sellingLiabilities} committed to open offers)` : ""}`}
+          hint={`Positive amount, at most 7 decimal places. Available to send: ${spendable} of ${selected?.balance.total ?? "0"} total${selected?.balance.assetCode === "native" && reserve ? ` (${reserve.totalReserved} XLM minimum balance${reserve.estimated ? ", estimated" : ""} plus offer commitments are not sendable)` : selected?.balance.sellingLiabilities && selected.balance.sellingLiabilities !== "0" ? ` (${selected.balance.sellingLiabilities} committed to open offers)` : ""}`}
         />
         {!federationMemo && (
           <div className="space-y-2">
@@ -1040,6 +1072,7 @@ export function SendForm() {
                 ))}
               </select>
               <Button
+                type="button"
                 variant="ghost"
                 disabled={!selectedTemplate}
                 onClick={() => {
@@ -1056,7 +1089,9 @@ export function SendForm() {
               </Button>
             </div>
             <div className="flex gap-2">
+              <label htmlFor="send-template-name" className="sr-only">Template name</label>
               <input
+                id="send-template-name"
                 aria-label="Template name"
                 value={templateName}
                 onChange={(e) => setTemplateName(e.target.value)}
@@ -1064,6 +1099,7 @@ export function SendForm() {
                 className="min-w-0 flex-1 rounded-xl border border-blush-200 px-3 py-2 text-sm"
               />
               <Button
+                type="button"
                 variant="secondary"
                 onClick={() => {
                   try {
@@ -1144,7 +1180,12 @@ export function SendForm() {
           )}
         </div>
         <Input
+          id="send-memo"
           label={federationMemo ? "Memo (required by federation)" : "Memo (optional)"}
+          autoComplete="off"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
           placeholder="Up to 28 bytes"
           value={effectiveMemo}
           onChange={(e) => setMemo(e.target.value)}
@@ -1153,19 +1194,16 @@ export function SendForm() {
           hint={
             federationMemo && resolution
               ? `Set by ${resolution.domain} and locked while this destination stands — sending without it could lose the funds.`
-              : undefined
+              : "Optional. At most 28 bytes; it is public on the ledger."
           }
         />
         {error && stage === "form" && <p className="text-sm text-danger dark:text-danger-dark">{error}</p>}
         <div>
-          <Button
-            onClick={() => void goToReview()}
-            disabled={status === "loading" || !account}
-          >
+          <Button type="submit" disabled={status === "loading" || !account}>
             Review payment
           </Button>
         </div>
-      </div>
+      </form>
       {scannerOpen && (
         <QrScannerModal
           onDetected={(address) => {

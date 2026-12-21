@@ -1,11 +1,12 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { Button } from "../../components/ui/Button";
 import { Card, CardTitle } from "../../components/ui/Card";
 import { Input } from "../../components/ui/Input";
+import { FormErrorSummary } from "../../components/ui/FormErrorSummary";
 import { PasswordInput } from "../../components/ui/PasswordInput";
 import { useSensitiveField } from "../../components/useSensitiveField";
 import { useWallet } from "../../components/WalletProvider";
@@ -47,6 +48,9 @@ export default function CreateWalletPage() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [submitAttempted, setSubmitAttempted] = useState(false);
+  const [submitCount, setSubmitCount] = useState(0);
+  const errorSummaryRef = useRef<HTMLDivElement>(null);
 
   const clearSensitive = useCallback(() => {
     setPassword("");
@@ -100,7 +104,30 @@ export default function CreateWalletPage() {
     setStage("password");
   };
 
+  const fieldErrors: { fieldId: string; message: string }[] = [];
+  if (submitAttempted && mode === "import" && !isValidSecretKey(importValue.trim())) {
+    fieldErrors.push({ fieldId: "create-secret-key", message: "Enter a valid Stellar secret key (starts with S, 56 characters)." });
+  }
+  if (submitAttempted && password.length < MIN_PASSWORD_LENGTH) {
+    fieldErrors.push({ fieldId: "create-password", message: `Choose a password of at least ${MIN_PASSWORD_LENGTH} characters.` });
+  }
+  if (submitAttempted && confirmPassword !== password) {
+    fieldErrors.push({ fieldId: "create-confirm-password", message: "The two passwords do not match." });
+  } else if (submitAttempted && confirmPassword.length < MIN_PASSWORD_LENGTH) {
+    fieldErrors.push({ fieldId: "create-confirm-password", message: `Confirm your password (at least ${MIN_PASSWORD_LENGTH} characters).` });
+  }
+
+  useEffect(() => {
+    if (submitCount > 0 && fieldErrors.length > 0) {
+      errorSummaryRef.current?.focus();
+    }
+    // Focus only on a fresh submit attempt, never while typing.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [submitCount]);
+
   const submit = async () => {
+    setSubmitAttempted(true);
+    setSubmitCount((c) => c + 1);
     const secret = mode === "create" ? secretKey : importValue.trim();
     if (!secret || !isValidSecretKey(secret)) {
       if (mode === "import") {
@@ -110,6 +137,7 @@ export default function CreateWalletPage() {
       } else {
         setError("The generated key was lost. Start over to create a new wallet.");
       }
+      setTimeout(() => errorSummaryRef.current?.focus(), 0);
       return;
     }
     if (!passwordReady) {
@@ -118,6 +146,7 @@ export default function CreateWalletPage() {
           ? "The two passwords do not match."
           : `Choose a password of at least ${MIN_PASSWORD_LENGTH} characters.`
       );
+      setTimeout(() => errorSummaryRef.current?.focus(), 0);
       return;
     }
     setBusy(true);
@@ -204,8 +233,9 @@ export default function CreateWalletPage() {
               danger
             />
           </div>
-          <label className="mt-4 flex items-start gap-2 text-sm text-ink dark:text-ink-dark">
+          <label htmlFor="create-backup-confirmed" className="mt-4 flex items-start gap-2 text-sm text-ink dark:text-ink-dark">
             <input
+              id="create-backup-confirmed"
               type="checkbox"
               checked={confirmedBackup}
               onChange={(e) => setConfirmedBackup(e.target.checked)}
@@ -236,21 +266,36 @@ export default function CreateWalletPage() {
           {mode === "import" && (
             <div className="mb-4">
               <Input
+                id="create-secret-key"
                 label="Secret key"
+                required
+                autoCapitalize="none"
+                autoCorrect="off"
                 placeholder="S…"
                 value={importValue}
                 onChange={(e) => setImportValue(e.target.value)}
-                error={importError ?? undefined}
+                error={importError ?? (submitAttempted && !isValidSecretKey(importValue.trim()) ? "Enter a valid Stellar secret key (starts with S, 56 characters)." : undefined)}
                 hint="Starts with S, 56 characters. It is encrypted immediately and never stored in plain text."
                 autoComplete="off"
                 spellCheck={false}
               />
             </div>
           )}
-          <div className="flex flex-col gap-4">
+          <form
+            className="flex flex-col gap-4"
+            noValidate
+            onSubmit={(e) => {
+              e.preventDefault();
+              void submit();
+            }}
+          >
+            <FormErrorSummary ref={errorSummaryRef} errors={fieldErrors} />
             <div>
               <PasswordInput
+                id="create-password"
                 label="Password"
+                required
+                error={submitAttempted && password.length < MIN_PASSWORD_LENGTH ? `Choose a password of at least ${MIN_PASSWORD_LENGTH} characters.` : undefined}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 hint={`At least ${MIN_PASSWORD_LENGTH} characters. Nyx cannot reset it — if you forget it, only your secret key backup can restore access, with a new password.`}
@@ -263,24 +308,29 @@ export default function CreateWalletPage() {
               />
             </div>
             <PasswordInput
+              id="create-confirm-password"
               label="Confirm password"
+              required
+              hint="Re-enter the same password to confirm it."
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               error={
                 confirmPassword.length > 0 && confirmPassword !== password
                   ? "The two passwords do not match."
-                  : undefined
+                  : submitAttempted && confirmPassword.length < MIN_PASSWORD_LENGTH
+                    ? `Confirm your password (at least ${MIN_PASSWORD_LENGTH} characters).`
+                    : undefined
               }
               autoComplete="new-password"
             />
             {error && <p className="text-sm text-danger dark:text-danger-dark">{error}</p>}
             <div className="flex gap-3">
               {mode === "import" && (
-                <Button variant="secondary" onClick={() => setStage("choice")}>
+                <Button type="button" variant="secondary" onClick={() => setStage("choice")}>
                   Back
                 </Button>
               )}
-              <Button onClick={() => void submit()} disabled={busy || !passwordReady}>
+              <Button type="submit" disabled={busy}>
                 {busy
                   ? "Encrypting your wallet…"
                   : mode === "import"
@@ -292,7 +342,7 @@ export default function CreateWalletPage() {
               Encryption runs in your browser (AES-GCM, 600,000 key-derivation steps),
               which takes a second or two.
             </p>
-          </div>
+          </form>
         </Card>
       )}
     </div>

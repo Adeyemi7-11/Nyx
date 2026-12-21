@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { Button } from "../../components/ui/Button";
 import { Card, CardTitle } from "../../components/ui/Card";
+import { FormErrorSummary } from "../../components/ui/FormErrorSummary";
 import { PasswordInput } from "../../components/ui/PasswordInput";
 import { Input } from "../../components/ui/Input";
 import { useSensitiveField } from "../../components/useSensitiveField";
@@ -42,6 +43,8 @@ export default function UnlockPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [submitAttempted, setSubmitAttempted] = useState(false);
+  const errorSummaryRef = useRef<HTMLDivElement>(null);
 
   const clearSensitive = useCallback(() => {
     setPassword("");
@@ -71,7 +74,12 @@ export default function UnlockPage() {
   const minutes = Math.round(INACTIVITY_TIMEOUT_MS / 60_000);
 
   const submit = async () => {
-    if (!password || busy) return;
+    setSubmitAttempted(true);
+    if (!password) {
+      setTimeout(() => errorSummaryRef.current?.focus(), 0);
+      return;
+    }
+    if (busy) return;
     setBusy(true);
     setError(null);
     try {
@@ -134,9 +142,30 @@ export default function UnlockPage() {
           </span>
         </p>
       )}
-      <div className="mt-4 flex flex-col gap-4">
+      <form
+        className="mt-4 flex flex-col gap-4"
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          void submit();
+        }}
+      >
+        <FormErrorSummary
+          ref={errorSummaryRef}
+          errors={
+            submitAttempted && !password
+              ? [{ fieldId: "unlock-password", message: "Enter your password." }]
+              : error
+                ? [{ fieldId: "unlock-password", message: error }]
+                : []
+          }
+        />
         <PasswordInput
+          id="unlock-password"
           label="Password"
+          required
+          hint="The password you chose when setting up this wallet in this browser."
+          error={submitAttempted && !password ? "Enter your password." : (error ?? undefined)}
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           autoComplete="current-password"
@@ -144,7 +173,7 @@ export default function UnlockPage() {
         />
         {error && <p className="text-sm text-danger dark:text-danger-dark">{error}</p>}
         <div>
-          <Button onClick={() => void submit()} disabled={busy || password.length === 0}>
+          <Button type="submit" disabled={busy}>
             {busy ? "Unlocking…" : "Unlock"}
           </Button>
         </div>
@@ -179,7 +208,7 @@ export default function UnlockPage() {
             </a>
           </div>
         </div>
-      </div>
+      </form>
     </Card>
   );
 }

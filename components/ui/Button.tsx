@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from "react";
 
 /** Shared button built on the blush tokens. */
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -19,19 +19,18 @@ const VARIANTS: Record<NonNullable<ButtonProps["variant"]>, string> = {
  * :focus-visible rule in app/globals.css (token --nyx-focus-ring), and
  * forced-colors mode uses the .nyx-button border rules there.
  */
-export function Button({
-  variant = "primary",
-  className = "",
-  children,
-  ...rest
-}: ButtonProps) {
+export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
+  { variant = "primary", className = "", children, ...rest },
+  ref
+) {
   return (
     <button
+      ref={ref}
       data-variant={variant}
-      className={`nyx-button rounded-xl px-4 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed ${VARIANTS[variant]} ${className}`}
+      className={`nyx-button focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blush-400 focus-visible:ring-offset-2 rounded-xl px-4 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed ${VARIANTS[variant]} ${className}`}
       {...rest}
     >
       {children}
     </button>
   );
-}
+});

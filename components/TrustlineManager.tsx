@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { AssetDetail } from "./AssetDetail";
 import { Card, CardTitle } from "./ui/Card";
 import { Button } from "./ui/Button";
 import { Input } from "./ui/Input";
+import { FormErrorSummary } from "./ui/FormErrorSummary";
 import { Badge } from "./ui/Badge";
 import { useWallet } from "./WalletProvider";
 import {
@@ -156,6 +157,7 @@ export function TrustlineManager() {
   // the builder still always uses the unlimited limit.
   const [limit, setLimit] = useState("");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const errorSummaryRef = useRef<HTMLDivElement>(null);
   const [pending, setPending] = useState<"add" | string | null>(null);
   const [result, setResult] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -276,7 +278,10 @@ export function TrustlineManager() {
       if (limitError) errs.limit = limitError;
     }
     setFieldErrors(errs);
-    if (Object.keys(errs).length > 0) return;
+    if (Object.keys(errs).length > 0) {
+      setTimeout(() => errorSummaryRef.current?.focus(), 0);
+      return;
+    }
     if (!account) {
       setError(`${lifecycle.headline}. ${lifecycle.action}`);
       return;
@@ -495,16 +500,42 @@ export function TrustlineManager() {
 
       <Card>
         <CardTitle>Add a trustline</CardTitle>
-        <div className="flex flex-col gap-4">
+        <form
+          className="flex flex-col gap-4"
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault();
+            void addTrustline();
+          }}
+        >
+          <FormErrorSummary
+            ref={errorSummaryRef}
+            errors={Object.entries(fieldErrors)
+              .filter(([, message]) => Boolean(message))
+              .map(([field, message]) => ({ fieldId: `trustline-${field}`, message }))}
+          />
           <Input
+            id="trustline-code"
             label="Asset code"
+            required
+            autoComplete="off"
+            autoCapitalize="characters"
+            autoCorrect="off"
+            spellCheck={false}
+            hint="1–12 alphanumeric characters, exactly as the issuer defines it."
             placeholder="USDC"
             value={code}
             onChange={(e) => setCode(e.target.value)}
             error={fieldErrors.code}
           />
           <Input
+            id="trustline-issuer"
             label="Issuer address"
+            required
+            autoComplete="off"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
             placeholder="G…"
             value={issuer}
             onChange={(e) => setIssuer(e.target.value)}
@@ -512,7 +543,10 @@ export function TrustlineManager() {
             hint="The account that issued the asset. Verify it with the issuer's docs."
           />
           <Input
+            id="trustline-limit"
             label="Trustline limit (optional)"
+            autoComplete="off"
+            inputMode="decimal"
             placeholder="Unlimited"
             value={limit}
             onChange={(e) => setLimit(e.target.value)}
@@ -608,8 +642,7 @@ export function TrustlineManager() {
           {result && <p className="text-sm text-success">{result}</p>}
           {error && <p className="text-sm text-danger">{error}</p>}
           <div>
-            <Button
-              onClick={() => void addTrustline()}
+            <Button type="submit"
               disabled={
                 pending !== null ||
                 status === "loading" ||
@@ -623,7 +656,7 @@ export function TrustlineManager() {
               {pending === "add" ? "Signing and submitting…" : "Add trustline"}
             </Button>
           </div>
-        </div>
+        </form>
       </Card>
     </div>
   );
