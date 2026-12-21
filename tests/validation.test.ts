@@ -194,7 +194,7 @@ describe("exact decimal helpers", () => {
 
 describe("spendableAfterFee", () => {
   it("subtracts the fee exactly and floors at zero", () => {
-    expect(spendableAfterFee("10", "0.0000100")).toBe("9.9999900");
+    expect(spendableAfterFee("10", "0.0000100")).toBe("9.99999");
     expect(spendableAfterFee("0.0000050", "0.0000100")).toBe("0");
   });
 });
