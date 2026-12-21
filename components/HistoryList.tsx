@@ -108,7 +108,7 @@ export function HistoryList({
   /** Optional counter incremented by the dashboard when a refresh is requested. */
   refreshSignal?: number;
 } = {}) {
-  const { publicKey, status, friendlyError, notFunded, balances, reserve, refresh } =
+  const { publicKey, status, friendlyError, notFunded, balances, reserve, refresh, liveEvents } =
     useWallet();
   // Merged-while-viewing detection for this view (see lifecycle.ts).
   const [wasFunded, setWasFunded] = useState(false);
@@ -285,6 +285,14 @@ export function HistoryList({
       void refreshHead();
     }
   }, [refreshSignal, publicKey, notFunded, refreshHead]);
+
+  const lastLiveCount = useRef(0);
+  useEffect(() => {
+    if (liveEvents.length > lastLiveCount.current && publicKey && !notFunded) {
+      lastLiveCount.current = liveEvents.length;
+      void refreshHead();
+    }
+  }, [liveEvents.length, publicKey, notFunded, refreshHead]);
 
   const copyReceipt = async (entry: HistoryOperationEntry) => {
     const text = formatHistoryReceipt(toReceiptEntry(entry), {

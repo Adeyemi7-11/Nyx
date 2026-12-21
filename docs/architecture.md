@@ -33,6 +33,7 @@ in [docs/adr/README.md](adr/README.md); new ones start from the
 │   account.ts    load account, balances, reserves   │
 │   reserves.ts   exact minimum-balance math (#52)   │
 │   lifecycle.ts  account states + error copy (#35)  │
+│   watcher.ts    live cursor watcher + reconcile     │
 │   payments.ts   send-tx building, history paging   │
 │   trustlines.ts changeTrust building               │
 │   streampay.ts  read-only StreamPay stream viewer  │

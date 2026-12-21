@@ -146,6 +146,7 @@ export function BalanceList({
     error,
     refresh,
     walletStatus,
+    watcherNotice,
   } = useWallet();
   const [funding, setFunding] = useState<FundingState>("idle");
   const [message, setMessage] = useState<string | null>(null);
@@ -257,6 +258,9 @@ export function BalanceList({
     return (
       <Card>
         <CardTitle>Balance</CardTitle>
+        {watcherNotice && (
+          <p className="mb-2 text-xs text-dim dark:text-dim-dark" role="status">{watcherNotice}</p>
+        )}
         <p className="text-sm font-medium text-ink dark:text-ink-dark">{lifecycle.headline}</p>
         <p className="mt-1 text-sm text-dim dark:text-dim-dark" role={merged ? "alert" : "status"}>
           {lifecycle.description}
@@ -333,6 +337,9 @@ export function BalanceList({
     <Card>
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <CardTitle>Balance</CardTitle>
+        {watcherNotice && (
+          <p className="mb-2 text-xs text-dim dark:text-dim-dark" role="status">{watcherNotice}</p>
+        )}
         {status === "loading" && balances.length > 0 && (
           <span role="status" aria-live="polite" className="text-xs text-dim dark:text-dim-dark">
             Refreshing…

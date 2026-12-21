@@ -34,7 +34,7 @@ const TABS = [
 export function Header() {
   const pathname = usePathname();
   const router = useRouter();
-  const { publicKey, accountLabel, walletStatus, lock, logout } = useWallet();
+  const { publicKey, accountLabel, walletStatus, lock, logout, watcherState } = useWallet();
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [acknowledged, setAcknowledged] = useState(false);
   const [lastWalletStatus, setLastWalletStatus] = useState(walletStatus);
@@ -95,6 +95,11 @@ export function Header() {
         <div className="flex flex-wrap items-center gap-3">
           <ThemeToggle />
           <RpcHealthBadge />
+          {watcherState && (
+            <span className="rounded-full bg-blush-100 px-2.5 py-0.5 text-xs font-medium text-blush-700 dark:bg-blush-800 dark:text-blush-300" role="status">
+              {watcherState === "live" ? "Live" : watcherState === "reconnecting" ? "Reconnecting" : "Offline"}
+            </span>
+          )}
           <span className="rounded-full bg-blush-100 px-2.5 py-0.5 text-xs font-medium text-blush-700 dark:bg-blush-800 dark:text-blush-300">
             {stellarConfig.name}
           </span>
