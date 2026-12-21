@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 
 import { Button } from "../../components/ui/Button";
@@ -10,6 +10,15 @@ import { HORIZON_TIMEOUT_MS, withTimeout } from "../../lib/stellar/client";
 import { stellarConfig } from "../../lib/stellar/config";
 import { friendlyErrorMessage } from "../../lib/errors";
 import { Input } from "../../components/ui/Input";
+import { buildDiagnostics } from "../../lib/diagnostics";
+import {
+  formatBytes,
+  formatExactBytes,
+  formatPercentUsed,
+  getStorageHealth,
+  requestPersistentStorage,
+  type StorageHealth,
+} from "../../lib/storage-health";
 import { useWallet } from "../../components/WalletProvider";
 import { SecurityActivity } from "../../components/SecurityActivity";
 import { recordSecurityEvent } from "../../lib/wallet/security-log";
@@ -38,6 +47,19 @@ import {
 const BUILD_COMMIT = process.env.NEXT_PUBLIC_COMMIT_SHA ?? "local";
 
 type CheckState = "idle" | "checking" | "ok" | "error";
+
+function persistenceTone(p: StorageHealth["persistence"]): string {
+  return p === "persisted" ? "text-success" : p === "denied" ? "text-danger" : "text-dim";
+}
+function persistenceLabel(p: StorageHealth["persistence"]): string {
+  return {
+    persisted: "Persistent storage granted",
+    "not-persisted": "Persistent storage not granted",
+    denied: "Persistent storage denied",
+    unsupported: "Persistent storage unsupported",
+    unknown: "Persistence unknown",
+  }[p];
+}
 
 // ---------------------------------------------------------------------------
 // Local Data Panel
@@ -237,6 +259,7 @@ export default function StatusPage() {
   const [labelDraft, setLabelDraft] = useState(accountLabel ?? "");
   const [labelError, setLabelError] = useState<string | null>(null);
   const [state, setState] = useState<CheckState>("idle");
+  const [latencyMs, setLatencyMs] = useState<number | null>(null);
   const [detail, setDetail] = useState<string | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
   const [storageHealth, setStorageHealth] = useState<StorageHealth | null>(null);
@@ -313,10 +336,42 @@ export default function StatusPage() {
       setRequestingPersist(false);
     }
   };
+  const [copyMessage, setCopyMessage] = useState<string | null>(null);
+  const [includePublicKey, setIncludePublicKey] = useState(false);
+  const [environment, setEnvironment] = useState({
+    userAgent: "",
+    width: 0,
+    height: 0,
+    standalone: false,
+    online: true,
+  });
+  const previewRef = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    const updateEnvironment = () => {
+      setEnvironment({
+        userAgent: navigator.userAgent,
+        width: window.innerWidth,
+        height: window.innerHeight,
+        standalone: window.matchMedia("(display-mode: standalone)").matches,
+        online: navigator.onLine,
+      });
+    };
+    updateEnvironment();
+    window.addEventListener("resize", updateEnvironment);
+    window.addEventListener("online", updateEnvironment);
+    window.addEventListener("offline", updateEnvironment);
+    return () => {
+      window.removeEventListener("resize", updateEnvironment);
+      window.removeEventListener("online", updateEnvironment);
+      window.removeEventListener("offline", updateEnvironment);
+    };
+  }, []);
 
   const checkHorizon = async () => {
     setState("checking");
     setDetail(null);
+    setLatencyMs(null);
+    const startedAt = performance.now();
     try {
       const response = await withTimeout(
         fetch(`${stellarConfig.horizonUrl}/`, {
@@ -328,6 +383,7 @@ export default function StatusPage() {
       }
       const body = (await response.json()) as { history_latest_ledger?: number };
       setState("ok");
+      setLatencyMs(performance.now() - startedAt);
       setDetail(
         typeof body.history_latest_ledger === "number"
           ? `Reached Horizon at ledger ${body.history_latest_ledger}.`
@@ -336,7 +392,52 @@ export default function StatusPage() {
     } catch (e) {
       console.error(friendlyErrorMessage(e));
       setState("error");
+      setLatencyMs(performance.now() - startedAt);
       setDetail(friendlyErrorMessage(e, "Could not reach Horizon."));
+    }
+  };
+
+  const diagnostics = useMemo(
+    () =>
+      buildDiagnostics({
+        buildCommit: BUILD_COMMIT,
+        network: stellarConfig.name,
+        horizonUrl: stellarConfig.horizonUrl,
+        horizonPing: {
+          status:
+            state === "idle"
+              ? "not-run"
+              : state === "error"
+                ? "failed"
+                : state,
+          latencyMs,
+        },
+        userAgent: environment.userAgent,
+        viewport: { width: environment.width, height: environment.height },
+        standalone: environment.standalone,
+        online: environment.online,
+        walletState:
+          walletStatus === "locked"
+            ? "locked"
+            : walletStatus === "unlocked"
+              ? "unlocked"
+              : "no-wallet",
+        includePublicKey,
+        publicKey,
+      }),
+    [environment, includePublicKey, latencyMs, publicKey, state, walletStatus]
+  );
+
+  const copyDiagnostics = async () => {
+    setCopyMessage(null);
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error("Clipboard unavailable.");
+      await navigator.clipboard.writeText(diagnostics);
+      setCopyMessage("Diagnostics copied.");
+    } catch {
+      setCopyMessage("Clipboard unavailable. The preview is selected; copy it manually.");
+      previewRef.current?.focus();
+      previewRef.current?.select();
     }
   };
 
@@ -468,6 +569,40 @@ export default function StatusPage() {
           </form>
         </Card>
       )}
+
+      <Card>
+        <CardTitle>Copy diagnostics</CardTitle>
+        <p className="text-sm text-dim">
+          Review this redacted bundle before sharing. It never includes secrets, keystore
+          data, balances, or history. Your public key is excluded unless you opt in.
+        </p>
+        <label className="mt-3 flex items-center gap-2 text-sm text-ink">
+          <input
+            type="checkbox"
+            checked={includePublicKey}
+            onChange={(event) => setIncludePublicKey(event.target.checked)}
+          />
+          Include public key
+        </label>
+        <textarea
+          ref={previewRef}
+          aria-label="Diagnostics preview"
+          className="mt-3 min-h-56 w-full rounded-md border border-line bg-surface p-3 font-mono text-xs text-ink"
+          value={diagnostics}
+          readOnly
+          onFocus={(event) => event.currentTarget.select()}
+        />
+        <div className="mt-3">
+          <Button variant="secondary" onClick={() => void copyDiagnostics()}>
+            Copy diagnostics
+          </Button>
+        </div>
+        {copyMessage && (
+          <p aria-live="polite" className="mt-3 text-sm text-dim">
+            {copyMessage}
+          </p>
+        )}
+      </Card>
 
       <Card>
         <CardTitle>Horizon reachability</CardTitle>
