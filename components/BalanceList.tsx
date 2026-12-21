@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Card, CardTitle } from "./ui/Card";
 import { Badge } from "./ui/Badge";
@@ -28,6 +28,16 @@ import {
   loadAssetMetadata,
   type AssetMetadata,
 } from "../lib/stellar/asset-metadata";
+import {
+  assetKey,
+  createHorizonOrderbookTransport,
+  DEFAULT_STALE_AFTER_MS,
+  formatDisplayValue,
+  MIN_PRICE_REFRESH_INTERVAL_MS,
+  ValuationStore,
+  valuatePortfolio,
+  type ValuationView,
+} from "../lib/stellar/valuation";
 
 type FundingState = "idle" | "requesting" | "confirming" | "funded" | "failed";
 
@@ -155,6 +165,23 @@ export function BalanceList({
   // that the account was funded. Reset on lock below.
   const [wasFunded, setWasFunded] = useState(false);
   const [selectedAsset, setSelectedAsset] = useState<Balance | null>(null);
+  const [valuationView, setValuationView] = useState<ValuationView | null>(null);
+  const assetSignatureRef = useRef("");
+  const valuationEnabled = stellarConfig.name === "testnet";
+  const valuationCurrency = "XLM";
+  const valuationPrecision = 7;
+  const valuationStore = useMemo(
+    () =>
+      new ValuationStore({
+        transport: createHorizonOrderbookTransport({
+          horizonUrl: stellarConfig.horizonUrl,
+        }),
+        network: stellarConfig.name,
+        refreshIntervalMs: MIN_PRICE_REFRESH_INTERVAL_MS,
+        staleAfterMs: DEFAULT_STALE_AFTER_MS,
+      }),
+    []
+  );
   const aliveRef = useRef(true);
   const busyRef = useRef(false);
   const runRef = useRef(0);
@@ -188,6 +215,68 @@ export function BalanceList({
       aliveRef.current = false;
     };
   }, [walletStatus]);
+
+  // Valuation refresh respects visibility and the store's rate limit. A
+  // failed refresh keeps the last snapshot, labelled stale.
+  useEffect(() => {
+    if (walletStatus !== "unlocked" || !publicKey || !valuationEnabled) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- reset on lock/network change
+      setValuationView(null);
+      return;
+    }
+    valuationStore.setNetwork(stellarConfig.name);
+    const assets = balances.map((b) => ({
+      assetCode: b.assetCode,
+      assetIssuer: b.assetIssuer,
+    }));
+    if (assets.length === 0) {
+      setValuationView(null);
+      return;
+    }
+    const signature = assets.map(assetKey).sort().join("|");
+    let pendingForce = signature !== assetSignatureRef.current;
+    assetSignatureRef.current = signature;
+    let cancelled = false;
+    const apply = () => {
+      if (!cancelled) setValuationView(valuationStore.getView());
+    };
+    const refreshIfVisible = async () => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      apply();
+      const force = pendingForce;
+      pendingForce = false;
+      await valuationStore.refresh(assets, { visible: true, force });
+      apply();
+    };
+    void refreshIfVisible();
+    const timer = setInterval(() => {
+      void refreshIfVisible();
+    }, 10_000);
+    const onVisibility = () => {
+      if (typeof document !== "undefined" && !document.hidden) void refreshIfVisible();
+    };
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", onVisibility);
+    }
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+      if (typeof document !== "undefined") {
+        document.removeEventListener("visibilitychange", onVisibility);
+      }
+    };
+  }, [balances, publicKey, walletStatus, valuationEnabled, valuationStore]);
+
+  const portfolio = useMemo(
+    () =>
+      valuatePortfolio({
+        balances,
+        quotes: valuationView?.snapshot?.quotes ?? null,
+        currency: valuationCurrency,
+        precision: valuationPrecision,
+      }),
+    [balances, valuationView]
+  );
 
   async function confirmFunded(run: number) {
     setFunding("confirming");
@@ -334,6 +423,7 @@ export function BalanceList({
 
   const breakdown = reserve?.breakdown;
   return (
+    <>
     <Card>
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <CardTitle>Balance</CardTitle>
@@ -518,5 +608,88 @@ export function BalanceList({
         />
       )}
     </Card>
+      {balances.length > 0 && (
+        <Card>
+          <div className="flex items-center justify-between">
+            <CardTitle>Indicative value</CardTitle>
+            {valuationEnabled && valuationView?.stale && (
+              <Badge tone="danger">Stale</Badge>
+            )}
+          </div>
+          {!valuationEnabled ? (
+            <p className="text-sm text-dim">
+              Valuation is testnet-only for now; mainnet pricing has not been reviewed.
+            </p>
+          ) : (
+            <>
+              <p className="text-xs text-dim">
+                Testnet DEX prices only — thin markets can be manipulated. Indicative, not
+                financial advice.
+              </p>
+              {valuationView?.snapshot ? (
+                <p className="mt-2 text-xs text-dim" role="status">
+                  Source: {valuationView.snapshot.source} · as of{" "}
+                  {new Date(valuationView.snapshot.fetchedAt).toLocaleString()}
+                  {valuationView.stale ? " · stale" : ""}
+                </p>
+              ) : valuationView?.error ? (
+                <p className="mt-2 text-xs text-danger" role="status">
+                  Prices unavailable: {valuationView.error}
+                </p>
+              ) : (
+                <p className="mt-2 text-xs text-dim" role="status">
+                  Loading prices…
+                </p>
+              )}
+              <ul className="mt-3 divide-y divide-blush-200">
+                {portfolio.rows.map((row) => (
+                  <li
+                    key={row.key}
+                    className="flex items-center justify-between py-2 text-sm"
+                  >
+                    <span className="text-ink">
+                      {row.assetCode === "native" ? "XLM" : row.assetCode}
+                    </span>
+                    {row.valueAtomic !== null ? (
+                      <span className="font-medium text-ink">
+                        {formatDisplayValue(row.valueAtomic, {
+                          currency: valuationCurrency,
+                          precision: valuationPrecision,
+                        })}
+                      </span>
+                    ) : (
+                      <Badge tone="neutral">Unpriced</Badge>
+                    )}
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-3 flex items-center justify-between border-t border-blush-200 pt-3 text-sm">
+                <span className="text-ink">
+                  {portfolio.partial ? "Partial total" : "Total"}
+                </span>
+                <span className="font-semibold text-ink">
+                  {portfolio.totalAvailable
+                    ? formatDisplayValue(portfolio.totalAtomic, {
+                        currency: valuationCurrency,
+                        precision: valuationPrecision,
+                      })
+                    : "—"}
+                </span>
+              </div>
+              {portfolio.partial && (
+                <p className="mt-2 text-xs text-dim" role="status">
+                  Excluded (no trustworthy price):{" "}
+                  {portfolio.rows
+                    .filter((row) => row.valueAtomic === null)
+                    .map((row) => (row.assetCode === "native" ? "XLM" : row.assetCode))
+                    .join(", ")}
+                  . Total is partial.
+                </p>
+              )}
+            </>
+          )}
+        </Card>
+      )}
+    </>
   );
 }
