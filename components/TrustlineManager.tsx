@@ -502,7 +502,7 @@ export function TrustlineManager() {
             onChange={(e) => setLimit(e.target.value)}
             error={fieldErrors.limit}
             disabled
-            hint="Disabled: custom limits are not wired yet (maintainer-gated, follow-up #204). This build always creates an unlimited trustline."
+            hint="Disabled: custom limits are not wired yet (maintainer-gated, follow-up issue 204). This build always creates an unlimited trustline."
           />
           <p className="text-xs text-dim">Review: {trustlineLimitReviewCopy(limit)}</p>
           {showPreflight && (
