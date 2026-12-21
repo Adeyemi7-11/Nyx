@@ -8,6 +8,7 @@ import { DisplayPreferences } from "../components/DisplayPreferences";
 import { HistoryList } from "../components/HistoryList";
 import { OnboardingChecklist } from "../components/OnboardingChecklist";
 import { IncomingNotifications } from "../components/IncomingNotifications";
+import { ConnectedApps } from "../components/ConnectedApps";
 import { Button } from "../components/ui/Button";
 import { useWallet } from "../components/WalletProvider";
 
@@ -75,6 +76,7 @@ export default function DashboardPage() {
       <ClaimableBalances />
       <HistoryList previouslyFunded={wasFunded} refreshSignal={refreshSignal} />
       <IncomingNotifications />
+      <ConnectedApps />
       <DisplayPreferences />
     </div>
   );

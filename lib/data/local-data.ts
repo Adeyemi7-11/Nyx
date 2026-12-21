@@ -56,6 +56,10 @@ export const KNOWN_ENTRIES: readonly KnownEntry[] = [
     purpose:
       "Last-seen operation IDs and paging tokens for notification deduplication (no amounts or balances).",
   },
+  {
+    key: "nyx.dapp.permissions.v1",
+    purpose: "Origin-scoped dApp permission grants (no secrets, bounded expiry).",
+  },
 ];
 
 /** Subset of keys this panel is allowed to clear. */
