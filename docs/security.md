@@ -24,6 +24,7 @@ Nyx writes the keys below to `localStorage` (among others documented in their ow
 | `nyx:anchors:sep24:pending:v1` | `lib/anchors/sep24.ts`          | Yes                          | JSON object of in-progress SEP-24 anchor deposit/withdraw session IDs. Never contains SEP-10 tokens or funds.                         |
 | `nyx.notifications.prefs.v1`   | `lib/notifications/incoming.ts` | Yes                          | Opt-in boolean flags (`enabled`, `detailed`) for local incoming-payment notifications. Default off.                                   |
 | `nyx.notifications.seen.v1`    | `lib/notifications/incoming.ts` | Yes                          | Per-account last-seen Horizon paging token and bounded list of operation IDs for deduplication. Never contains amounts or balances.   |
+| `nyx.locale.v1`                | `lib/i18n/messages.ts`  | Yes                          | Selected UI language code (`en`, `ar`). Non-secret display preference; does not affect lock, session, or keystore state.              |
 
 **Rules**:
 

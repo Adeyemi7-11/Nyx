@@ -7,11 +7,13 @@ import { BottomNav } from "../components/BottomNav";
 import { ConnectivityProvider } from "../components/ConnectivityProvider";
 import { AutoLockWarning } from "../components/AutoLockWarning";
 import { Header } from "../components/Header";
+import { LocaleProvider } from "../components/LocaleProvider";
 import { NetworkBanner } from "../components/NetworkBanner";
 import { WalletGate } from "../components/WalletGate";
 import { WalletProvider } from "../components/WalletProvider";
 import { DISPLAY_PREFERENCES_SCRIPT } from "../lib/display-preferences";
 import { THEME_INIT_SCRIPT } from "../lib/theme";
+import { LOCALE_PREFERENCE_SCRIPT } from "../lib/i18n/messages";
 
 // viewport-fit=cover lets the bottom navigation respect the device
 // safe-area inset on notched phones.
@@ -35,17 +37,19 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
   return (
     <html lang="en" className={inter.variable} suppressHydrationWarning>
       <head>
-        {/* Applies saved text size/density before first paint. */}
+        {/* Applies saved text size/density and locale/dir before first paint. */}
         <script dangerouslySetInnerHTML={{ __html: DISPLAY_PREFERENCES_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: LOCALE_PREFERENCE_SCRIPT }} />
       </head>
       <body className="flex min-h-screen flex-col font-sans">
         <a
           href="#main-content"
-          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-xl focus:bg-blush-600 focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-white"
+          className="sr-only focus:not-sr-only focus:fixed focus:start-4 focus:top-4 focus:z-50 focus:rounded-xl focus:bg-blush-600 focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-white"
         >
           Skip to main content
         </a>
+        <LocaleProvider>
         <WalletProvider>
           <ConnectivityProvider>
           {/* Outside the gate: the network must be visible even while locked
@@ -65,6 +69,7 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
           </WalletGate>
           </ConnectivityProvider>
         </WalletProvider>
+        </LocaleProvider>
         <footer className="mx-auto mt-auto w-full max-w-3xl px-4 pb-24 text-center sm:pb-8 text-xs text-dim">
           Nyx · {process.env.NEXT_PUBLIC_STELLAR_NETWORK ?? "testnet"} · build{" "}
           <span className="font-mono">{BUILD_COMMIT}</span> ·{" "}
