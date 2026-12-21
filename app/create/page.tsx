@@ -21,6 +21,11 @@ import { MIN_PASSWORD_LENGTH } from "../../lib/wallet/keystore";
 import { estimatePasswordStrength } from "../../lib/wallet/password-strength";
 import { friendlyErrorMessage } from "../../lib/errors";
 import { recordBackupConfirmed } from "../../lib/wallet/security-log";
+import { BackupVerification } from "../../components/BackupVerification";
+import {
+  saveBackupVerification,
+  type BackupVerificationStatus,
+} from "../../lib/backup-verification";
 
 /**
  * The recovery guide lives in the repository docs; the app does not serve
@@ -54,6 +59,8 @@ export default function CreateWalletPage() {
   const [importValue, setImportValue] = useState("");
   const [importError, setImportError] = useState<string | null>(null);
   const [confirmedBackup, setConfirmedBackup] = useState(false);
+  const [backupOutcome, setBackupOutcome] =
+    useState<BackupVerificationStatus>("unverified");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -126,10 +133,22 @@ export default function CreateWalletPage() {
   const continueFromBackup = () => {
     if (!confirmedBackup || !secretKey) return;
     // Records the confirmation tick only — not proof the backup is
-    // correct (Nyx has no re-entry verification surface). See #25.
+    // correct; guided re-entry verification (#29) follows. See #25.
     recordBackupConfirmed();
     setError(null);
-    setStage("password");
+    // Guided verification (issue #29): reproduce the secret from the
+    // offline backup before a password is set. Skipping is explicit and
+    // recorded as unverified; creation cannot silently skip this step.
+    setStage("verify");
+  };
+
+  const restartCreate = () => {
+    setSecretKey(null);
+    setPublicKey(null);
+    setConfirmedBackup(false);
+    setBackupOutcome("unverified");
+    setError(null);
+    setStage("choice");
   };
 
   const fieldErrors: { fieldId: string; message: string }[] = [];
@@ -180,7 +199,10 @@ export default function CreateWalletPage() {
     setBusy(true);
     setError(null);
     try {
-      await finalizeWallet(secret, password);
+      const address = await finalizeWallet(secret, password);
+      // Non-secret flag only; import proves possession, create records the
+      // verification outcome (verified or explicitly skipped).
+      saveBackupVerification(mode === "import" ? "verified" : backupOutcome, address);
       // Scrub the plaintext key and password from this component's state.
       setSecretKey(null);
       setImportValue("");
@@ -306,13 +328,33 @@ export default function CreateWalletPage() {
               onChange={(e) => setConfirmedBackup(e.target.checked)}
               className="mt-0.5 accent-blush-500"
             />
-            I&apos;ve saved my secret key somewhere safe.
+            I&apos;ve saved my secret key somewhere safe, offline — not as a screenshot or
+            photo.
           </label>
           <div className="mt-4">
             <Button onClick={continueFromBackup} disabled={!confirmedBackup}>
               Continue
             </Button>
           </div>
+        </Card>
+      )}
+
+      {stage === "verify" && secretKey && (
+        <Card>
+          <CardTitle>Verify your backup</CardTitle>
+          <BackupVerification
+            mode="create"
+            createdSecret={secretKey}
+            onVerified={() => {
+              setBackupOutcome("verified");
+              setStage("password");
+            }}
+            onSkip={() => {
+              setBackupOutcome("unverified");
+              setStage("password");
+            }}
+            onRestart={restartCreate}
+          />
         </Card>
       )}
 
@@ -448,8 +490,8 @@ function ReadOnlyField({
       <p className="text-sm font-medium text-ink dark:text-ink-dark">{label}</p>
       <div className="mt-1 flex items-center gap-2">
         <code
-          className={`flex-1 break-all rounded-xl border bg-blush-50 p-3 font-mono text-xs ${
-            danger ? "border-danger/40 text-danger dark:text-danger-dark" : "border-blush-200 text-ink dark:text-ink-dark"
+          className={`flex-1 break-all rounded-xl border bg-blush-50 dark:bg-blush-900 p-3 font-mono text-xs ${
+            danger ? "border-danger/40 text-danger dark:text-danger-dark" : "border-blush-200 dark:border-blush-800 text-ink dark:text-ink-dark"
           }`}
         >
           {value}

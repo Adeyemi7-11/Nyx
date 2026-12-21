@@ -45,6 +45,8 @@ import {
   listStorageEntries,
   type StorageEntry,
 } from "../../lib/data/local-data";
+import { BackupVerification } from "../../components/BackupVerification";
+import { loadBackupVerification, saveBackupVerification } from "../../lib/backup-verification";
 
 /**
  * Build/network transparency page.
@@ -172,7 +174,7 @@ function LocalDataPanel() {
                 ) : entry.purpose ? (
                   <p className="mt-0.5 text-xs text-dim dark:text-dim-dark">{entry.purpose}</p>
                 ) : (
-                  <p className="mt-0.5 text-xs text-dim italic">
+                  <p className="mt-0.5 text-xs text-dim dark:text-dim-dark italic">
                     Unknown key — name and size only; value not shown.
                   </p>
                 )}
@@ -222,7 +224,7 @@ function LocalDataPanel() {
               role="alertdialog"
               aria-modal="false"
               aria-label="Confirm clear all non-secret data"
-              className="rounded-xl border border-danger bg-white p-4"
+              className="rounded-xl border border-danger bg-white dark:bg-blush-900 p-4"
             >
               <p className="text-sm font-medium text-ink dark:text-ink-dark">Clear all non-secret data?</p>
               <p className="mt-1 text-xs text-dim dark:text-dim-dark">
@@ -266,9 +268,21 @@ function LocalDataPanel() {
 }
 
 export default function StatusPage() {
-  const { publicKey, accountLabel, setAccountLabel, clearAccountLabel, walletStatus, balances, reserve, notFunded, status, fetchedAt } = useWallet();
+  const {
+    publicKey,
+    accountLabel,
+    setAccountLabel,
+    clearAccountLabel,
+    walletStatus,
+    balances,
+    reserve,
+    notFunded,
+    status,
+    fetchedAt,
+  } = useWallet();
   const [labelDraft, setLabelDraft] = useState(accountLabel ?? "");
   const [labelError, setLabelError] = useState<string | null>(null);
+  const [backupVerified, setBackupVerified] = useState<boolean | null>(null);
   const [state, setState] = useState<CheckState>("idle");
   const [latencyMs, setLatencyMs] = useState<number | null>(null);
   const [detail, setDetail] = useState<string | null>(null);
@@ -392,6 +406,12 @@ export default function StatusPage() {
     }
   };
   const { snapshot, active, checkNow } = useConnectivity();
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- syncing from localStorage (external system)
+    setBackupVerified(
+      publicKey ? loadBackupVerification(publicKey)?.status === "verified" : null
+    );
+  }, [publicKey]);
 
   const checkHorizon = async () => {
     setState("checking");
@@ -635,14 +655,14 @@ export default function StatusPage() {
         <CardTitle>Connectivity</CardTitle>
         <dl className="mt-2 space-y-2 text-sm">
           <div className="flex flex-wrap justify-between gap-2">
-            <dt className="text-dim">State</dt>
-            <dd className="font-medium text-ink" role="status" aria-live="polite">
+            <dt className="text-dim dark:text-dim-dark">State</dt>
+            <dd className="font-medium text-ink dark:text-ink-dark" role="status" aria-live="polite">
               {active ? describeConnectivity(snapshot) : "Paused while locked"}
             </dd>
           </div>
           <div className="flex flex-wrap justify-between gap-2">
-            <dt className="text-dim">Last checked</dt>
-            <dd className="text-ink">
+            <dt className="text-dim dark:text-dim-dark">Last checked</dt>
+            <dd className="text-ink dark:text-ink-dark">
               {active && snapshot.checkedAt
                 ? new Date(snapshot.checkedAt).toLocaleTimeString()
                 : "Not yet"}
@@ -650,12 +670,12 @@ export default function StatusPage() {
           </div>
           {active && snapshot.latencyMs !== null && (
             <div className="flex flex-wrap justify-between gap-2">
-              <dt className="text-dim">Last round-trip</dt>
-              <dd className="text-ink">{Math.round(snapshot.latencyMs)} ms</dd>
+              <dt className="text-dim dark:text-dim-dark">Last round-trip</dt>
+              <dd className="text-ink dark:text-ink-dark">{Math.round(snapshot.latencyMs)} ms</dd>
             </div>
           )}
         </dl>
-        <p className="mt-2 text-xs text-dim">
+        <p className="mt-2 text-xs text-dim dark:text-dim-dark">
           Nyx checks only the configured Horizon URL, and only while the wallet is
           unlocked and this tab is visible. No third-party services are contacted.
         </p>
@@ -819,16 +839,16 @@ export default function StatusPage() {
 
       <Card>
         <CardTitle>Submitted transactions</CardTitle>
-        <p className="text-sm text-dim">
-          Pending payments tracked from this browser. Nyx checks Horizon by hash until the
+        <p className="text-sm text-dim dark:text-dim-dark">
+          Pending submissions (payments and trustline changes) tracked from this browser. Nyx checks Horizon by hash until the
           result is final. Tracking is read-only and never resubmits a transaction.
         </p>
         {tracked.length === 0 ? (
-          <p className="mt-3 text-sm text-dim">
+          <p className="mt-3 text-sm text-dim dark:text-dim-dark">
             No tracked transactions on this network.
           </p>
         ) : (
-          <ul className="mt-3 divide-y divide-blush-200">
+          <ul className="mt-3 divide-y divide-blush-200 dark:divide-blush-800">
             {tracked.map((entry) => (
               <TrackedRow
                 key={entry.hash}
@@ -841,6 +861,36 @@ export default function StatusPage() {
           </ul>
         )}
       </Card>
+      <SecurityActivity />
+      <div id="backup">
+        <Card>
+          <CardTitle>Backup verification</CardTitle>
+          {walletStatus !== "unlocked" || !publicKey ? (
+            <p className="text-sm text-dim dark:text-dim-dark">
+              Unlock your wallet to check or verify your backup.
+            </p>
+          ) : backupVerified ? (
+            <p className="text-sm text-success dark:text-success-dark" aria-live="polite">
+              Your backup is verified for this wallet. Keep it offline; Nyx will never ask
+              for it.
+            </p>
+          ) : (
+            <>
+              <p className="mb-3 text-sm text-danger dark:text-danger-dark">
+                This wallet&apos;s backup is not verified yet.
+              </p>
+              <BackupVerification
+                mode="later"
+                publicKey={publicKey}
+                onVerified={() => {
+                  saveBackupVerification("verified", publicKey);
+                  setBackupVerified(true);
+                }}
+              />
+            </>
+          )}
+        </Card>
+      </div>
 
       <div className="text-center">
         <Link
@@ -875,9 +925,12 @@ function TrackedRow({
   return (
     <li className="flex flex-col gap-2 py-3 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="font-medium text-ink">
-          {amount} {asset} to {entry.destination.slice(0, 6)}…
-          {entry.destination.slice(-4)}
+        <span className="font-medium text-ink dark:text-ink-dark">
+          {entry.kind === "trustline-add"
+            ? `Add trustline ${asset} · issuer ${entry.destination.slice(0, 6)}…${entry.destination.slice(-4)}`
+            : entry.kind === "trustline-remove"
+              ? `Remove trustline ${asset} · issuer ${entry.destination.slice(0, 6)}…${entry.destination.slice(-4)}`
+              : `${amount} ${asset} to ${entry.destination.slice(0, 6)}…${entry.destination.slice(-4)}`}
         </span>
         {entry.status === "pending" && <Badge tone="blush">pending</Badge>}
         {entry.status === "success" && <Badge tone="success">confirmed</Badge>}
@@ -886,21 +939,21 @@ function TrackedRow({
           <Badge tone="neutral">unknown — check explorer</Badge>
         )}
       </div>
-      <p className="break-all font-mono text-xs text-dim">{entry.hash}</p>
+      <p className="break-all font-mono text-xs text-dim dark:text-dim-dark">{entry.hash}</p>
       {entry.status === "pending" && (
-        <p className="text-xs text-dim" aria-live="polite">
+        <p className="text-xs text-dim dark:text-dim-dark" aria-live="polite">
           Waiting for the network to confirm this transaction. Poll attempts:{" "}
           {entry.attempts}.
         </p>
       )}
       {entry.status === "unknown" && (
-        <p className="text-xs text-dim">
+        <p className="text-xs text-dim dark:text-dim-dark">
           Nyx did not find this hash within the tracking window. It is not assumed failed
           — copy the hash and check the explorer.
         </p>
       )}
       {failure && (
-        <div className="rounded-xl border border-danger/30 bg-danger/5 px-3 py-2 text-xs text-danger">
+        <div className="rounded-xl border border-danger/30 bg-danger/5 px-3 py-2 text-xs text-danger dark:text-danger-dark">
           <p>{failure.summary}</p>
           <p className="mt-1 font-medium">Next step: {failure.nextStep}</p>
         </div>
@@ -924,7 +977,7 @@ function TrackedRow({
         <button
           type="button"
           onClick={onDismiss}
-          className="text-xs font-medium text-dim hover:text-ink"
+          className="text-xs font-medium text-dim dark:text-dim-dark hover:text-ink dark:text-ink-dark"
         >
           {entry.status === "pending" ? "Stop tracking" : "Dismiss"}
         </button>

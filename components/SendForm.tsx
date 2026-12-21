@@ -68,6 +68,7 @@ import { AddressFingerprint } from "./AddressFingerprint";
 import { isQrScannerSupported } from "../lib/qr/scanner";
 import { QrScannerModal } from "./QrScannerModal";
 import { buildPaymentReceiptText } from "../lib/payment-receipt";
+import { TxStatusPanel } from "./TxStatusPanel";
 
 /**
  * Federation lookup state for a `name*domain` destination. A resolution is
@@ -1058,6 +1059,9 @@ export function SendForm() {
           </div>
         </dl>
         <p className="mt-3 break-all font-mono text-xs text-dim">{txHash}</p>
+        <div className="text-left">
+          <TxStatusPanel hash={txHash} />
+        </div>
         <div className="mt-4 flex justify-center gap-3">
           <ExternalLink
             href={explorerTxUrl(txHash)}

@@ -9,7 +9,8 @@ import { stroopsToAmount } from "./validation";
  * Durable, read-only tracker for submitted transactions (issue #44).
  *
  * Records only public, non-secret data: transaction hash, network, source
- * account, destination, asset, amount in stroops, submission time, and poll
+ * account, destination/issuer, asset, amount in stroops, submission kind
+ * (payment/trustline, #74), submission time, and poll
  * state. Never stores signed XDR, secret keys, session material, or builder
  * output. Polling is read-only Horizon lookups by hash; it never resubmits.
  *
@@ -45,6 +46,9 @@ export const TRACKER_MAX_ENTRIES = 50;
 
 export type TrackedTxStatus = "pending" | "success" | "failed" | "unknown";
 
+/** What was submitted; absent on entries recorded before #74 graft (payments). */
+export type TrackedTxKind = "payment" | "trustline-add" | "trustline-remove";
+
 export interface TxResultCodes {
   transaction?: string;
   operations: string[];
@@ -60,8 +64,10 @@ export interface TrackedTransaction {
   destination: string;
   assetCode: string;
   assetIssuer?: string;
-  /** Amount in stroops, decimal integer string (no floats). */
+  /** Amount in stroops, decimal integer string (no floats; "0" for trustlines). */
   amountStroops: string;
+  /** Submission kind (#74); undefined means a payment (pre-graft entries). */
+  kind?: TrackedTxKind;
   /** Epoch ms when the transaction was submitted. */
   submittedAt: number;
   status: TrackedTxStatus;
@@ -85,6 +91,7 @@ export interface SubmittedTxInput {
   assetCode: string;
   assetIssuer?: string;
   amountStroops: string;
+  kind?: TrackedTxKind;
 }
 
 export type HorizonTxFetchResult =
@@ -219,6 +226,12 @@ function isTrackedEntryShape(value: unknown): value is TrackedTransaction {
   if (typeof e.destination !== "string") return false;
   if (typeof e.assetCode !== "string" || e.assetCode.length === 0) return false;
   if (e.assetIssuer !== undefined && typeof e.assetIssuer !== "string") return false;
+  if (
+    e.kind !== undefined &&
+    !["payment", "trustline-add", "trustline-remove"].includes(String(e.kind))
+  ) {
+    return false;
+  }
   if (typeof e.amountStroops !== "string" || !STROOPS_PATTERN.test(e.amountStroops)) {
     return false;
   }
@@ -405,6 +418,7 @@ export function recordSubmittedTransaction(
         existing.amountStroops && existing.amountStroops !== "0"
           ? existing.amountStroops
           : input.amountStroops,
+      kind: existing.kind ?? input.kind,
       submittedAt: Math.min(existing.submittedAt, nowMs),
     };
     writeAllEntries(
@@ -421,6 +435,7 @@ export function recordSubmittedTransaction(
       assetCode: input.assetCode,
       ...(input.assetIssuer ? { assetIssuer: input.assetIssuer } : {}),
       amountStroops: input.amountStroops,
+      ...(input.kind ? { kind: input.kind } : {}),
       submittedAt: Math.floor(nowMs),
       status: "pending",
       attempts: 0,
@@ -461,6 +476,35 @@ export function retireTrackedTransaction(
   if (next.length === entries.length) return false;
   writeAllEntries(backend, next);
   return true;
+}
+
+/** Erase every tracked submission (logout: entries are account-linked, #74). */
+export function clearTrackedTransactions(
+  options: { storage?: NonSecretStorage | null } = {}
+): void {
+  const backend = options.storage === undefined ? getNonSecretStorage() : options.storage;
+  if (!backend) return;
+  try {
+    backend.removeItem(TX_TRACKER_STORAGE_KEY);
+  } catch {
+    // Best effort: a leftover non-secret hash list is the safe side.
+  }
+}
+
+/**
+ * Badge for a history row that matches a tracked submission (#74): a failed
+ * transaction must never carry a "confirmed" badge, whichever of history or
+ * the tracker reported the failure first.
+ */
+export function trackedHistoryBadge(
+  historySuccessful: boolean,
+  trackedStatus: TrackedTxStatus | undefined
+): { tone: "success" | "danger"; label: string } | null {
+  if (trackedStatus === undefined) return null;
+  if (historySuccessful && trackedStatus !== "failed") {
+    return { tone: "success", label: "tracked · confirmed in history" };
+  }
+  return { tone: "danger", label: "tracked · failed in history" };
 }
 
 /**
@@ -750,7 +794,12 @@ export function mergeTrackedIntoHistory(
   const seen = new Set(history.map((entry) => entry.hash.toLowerCase()));
   const synthetic: HistoryEntry[] = [];
   const ordered = [...tracked]
-    .filter((entry) => entry.status === "success" && entry.account === account)
+    .filter(
+      (entry) =>
+        entry.status === "success" &&
+        entry.account === account &&
+        (entry.kind === undefined || entry.kind === "payment")
+    )
     .sort((a, b) => b.submittedAt - a.submittedAt);
   for (const entry of ordered) {
     if (seen.has(entry.hash)) continue;

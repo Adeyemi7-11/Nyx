@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 
@@ -11,6 +11,7 @@ import { AddressFingerprint } from "./AddressFingerprint";
 import { ThemeToggle } from "./ThemeToggle";
 import { stellarConfig } from "../lib/stellar/config";
 import { RpcHealthBadge } from "./RpcHealthBadge";
+import { clearBackupVerification, loadBackupVerification } from "../lib/backup-verification";
 
 const TABS = [
   { href: "/", label: "Dashboard" },
@@ -50,6 +51,15 @@ export function Header() {
   }
 
   const isCreate = pathname === "/create" || pathname === "/unlock";
+  const [backupUnverified, setBackupUnverified] = useState(false);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- syncing from localStorage (external system)
+    setBackupUnverified(
+      walletStatus === "unlocked" &&
+        publicKey !== null &&
+        loadBackupVerification(publicKey)?.status !== "verified"
+    );
+  }, [walletStatus, publicKey, pathname]);
 
   const closeConfirm = useCallback(() => {
     setConfirmOpen(false);
@@ -58,13 +68,14 @@ export function Header() {
 
   const doLogout = () => {
     if (!acknowledged) return;
+    clearBackupVerification();
     logout();
     closeConfirm();
     router.replace("/create");
   };
 
   return (
-    <header className="border-b border-blush-200 bg-white dark:border-blush-800 dark:bg-blush-900">
+    <header className="border-b border-blush-200 dark:border-blush-800 bg-white dark:border-blush-800 dark:bg-blush-900">
       <div className="mx-auto flex w-full max-w-3xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3">
         <div className="flex items-center gap-6">
           <Link href="/" className="text-xl font-bold tracking-tight text-blush-700">
@@ -83,7 +94,7 @@ export function Header() {
                   className={`rounded-xl px-3 py-1.5 text-sm transition-colors ${
                     pathname === tab.href
                       ? "bg-blush-100 font-medium text-blush-700"
-                      : "text-dim hover:text-ink"
+                      : "text-dim dark:text-dim-dark hover:text-ink dark:text-ink-dark"
                   }`}
                 >
                   {tab.label}
@@ -109,17 +120,25 @@ export function Header() {
           <span className="rounded-full bg-blush-100 px-2.5 py-0.5 text-xs font-medium text-blush-700 dark:bg-blush-800 dark:text-blush-300">
             {stellarConfig.name}
           </span>
+          {backupUnverified && (
+            <Link
+              href="/status#backup"
+              className="rounded-full bg-danger/10 px-2.5 py-0.5 text-xs font-medium text-danger dark:text-danger-dark"
+            >
+              Backup unverified — verify
+            </Link>
+          )}
           {publicKey && (
             <div className="flex items-center gap-2">
               {accountLabel && (
-                <span className="max-w-[9rem] truncate text-xs font-medium text-ink">
+                <span className="max-w-[9rem] truncate text-xs font-medium text-ink dark:text-ink-dark">
                   {accountLabel}
                 </span>
               )}
                             <AddressFingerprint
                 address={publicKey}
                 compact
-                className="max-w-[10rem] text-dim"
+                className="max-w-[10rem] text-dim dark:text-dim-dark"
               />
               <Button variant="ghost" onClick={lock}>
                 Lock
@@ -143,10 +162,10 @@ export function Header() {
         labelledBy="logout-dialog-title"
         describedBy="logout-dialog-summary"
       >
-        <h2 id="logout-dialog-title" className="text-base font-semibold text-ink">
+        <h2 id="logout-dialog-title" className="text-base font-semibold text-ink dark:text-ink-dark">
           Log out and delete this wallet?
         </h2>
-        <div id="logout-dialog-summary" className="mt-2 space-y-2 text-sm text-ink">
+        <div id="logout-dialog-summary" className="mt-2 space-y-2 text-sm text-ink dark:text-ink-dark">
           <p>
             Account{" "}
             <span className="font-mono text-xs">
@@ -162,12 +181,12 @@ export function Header() {
             Lock is different: it keeps the stored wallet in this browser and only clears
             the key from memory, so your password can unlock it again.
           </p>
-          <p className="font-medium text-danger">
+          <p className="font-medium text-danger dark:text-danger-dark">
             If you do not have the secret key saved somewhere safe, cancel now and back it
             up first.
           </p>
         </div>
-        <label className="mt-4 flex items-start gap-2 text-sm text-ink">
+        <label className="mt-4 flex items-start gap-2 text-sm text-ink dark:text-ink-dark">
           <input
             type="checkbox"
             checked={acknowledged}

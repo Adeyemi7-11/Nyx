@@ -83,16 +83,21 @@ describe("step indicator", () => {
   it("tracks the create path with aria-current and announces each step", async () => {
     await h.render(<CreateWalletPage />);
     expect(currentStep()).toBe("Create");
-    expect(announcement()).toContain("Step 1 of 4: Create");
+    expect(announcement()).toContain("Step 1 of 5: Create");
 
     await click(h.button("Create a new wallet"));
     expect(currentStep()).toBe("Save secret");
-    expect(announcement()).toContain("Step 2 of 4: Save secret");
+    expect(announcement()).toContain("Step 2 of 5: Save secret");
 
     await click(backupCheckbox());
     await click(h.button("Continue"));
+    // Guided backup verification (#29) is its own announced step.
+    expect(currentStep()).toBe("Verify backup");
+    expect(announcement()).toContain("Step 3 of 5: Verify backup");
+
+    await click(h.button("Skip for now (backup stays unverified)"));
     expect(currentStep()).toBe("Set password");
-    expect(announcement()).toContain("Step 3 of 4: Set password");
+    expect(announcement()).toContain("Step 4 of 5: Set password");
   });
 
   it("marks earlier steps complete for screen readers", async () => {

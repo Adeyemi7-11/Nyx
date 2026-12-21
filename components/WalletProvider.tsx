@@ -44,6 +44,7 @@ import {
   recordWalletLockedAt,
 } from "../lib/wallet/storage";
 import { clearSendDraft, SEND_DRAFT_LOCK_GRACE_MS } from "../lib/stellar/draft";
+import { clearTrackedTransactions } from "../lib/stellar/tx-tracker";
 import { friendlyErrorMessage } from "../lib/errors";
 import {
   clearAccountLabel as clearStoredAccountLabel,
@@ -186,7 +187,9 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(
     async (key?: string) => {
       const address = key ?? keyRef.current;
-      if (!address) return;
+      // Lock-state invariant (issue #21): never fetch account data while
+      // locked, even if a stale caller asks after lock.
+      if (!address || !isUnlocked()) return;
       setStatus("loading");
       setError(null);
       try {
@@ -194,6 +197,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
           loadAccount(address),
           fetchNetworkReserveParams(),
         ]);
+        if (!isUnlocked()) return; // locked mid-flight: discard, render nothing
         const reserveInfo = getReserveInfo(loaded, reserveParams);
         setAccount(loaded);
         setBalances(getBalances(loaded, reserveInfo.breakdown));
@@ -416,6 +420,8 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     if (address) {
       createLocalStorageCursorStore().remove(stellarConfig.name, address);
     }
+    // Tracked submissions are account-linked; logout erases them (#74).
+    clearTrackedTransactions();
     setWalletStatus("none");
     setPublicKey(null);
     setAccountLabelState(null);

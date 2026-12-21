@@ -38,6 +38,11 @@ export const KNOWN_ENTRIES: readonly KnownEntry[] = [
     purpose: "Last 8 simulated contract call IDs and function names (no arguments).",
   },
   {
+    key: "nyx.backup-verification.v1",
+    purpose:
+      "Non-secret backup-verified flag keyed to the public key (never the secret).",
+  },
+  {
     key: "nyx:anchors:sep24:pending:v1",
     purpose: "In-progress SEP-24 anchor deposit/withdraw session IDs.",
   },

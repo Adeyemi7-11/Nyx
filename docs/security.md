@@ -9,13 +9,14 @@ version is [SECURITY.md](../SECURITY.md). For plain-language user answers, see t
 
 ## localStorage keys
 
-Nyx writes three keys to `localStorage`. No other module may add a key without updating this table and `lib/data/local-data.ts`.
+Nyx writes the keys below to `localStorage` (among others documented in their owning modules). No other module may add a key without updating this table and `lib/data/local-data.ts`.
 
-| Key                            | Module                  | Clearable via data panel     | Contents                                                                                                                              |
-| ------------------------------ | ----------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `nyx.keystore.v1`              | `lib/wallet/storage.ts` | **No** — wallet removal only | AES-256-GCM encrypted wallet blob (version, KDF params, salt, IV, ciphertext, public key). Never contains the plaintext secret key.   |
-| `nyx.contracts.recent.v1`      | `lib/soroban/recent.ts` | Yes                          | JSON array of up to 8 recent contract simulation entries: `contractId`, `functionName`, `lastUsedAt`. Never contains argument values. |
-| `nyx:anchors:sep24:pending:v1` | `lib/anchors/sep24.ts`  | Yes                          | JSON object of in-progress SEP-24 anchor deposit/withdraw session IDs. Never contains SEP-10 tokens or funds.                         |
+| Key                            | Module                       | Clearable via data panel     | Contents                                                                                                                              |
+| ------------------------------ | ---------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `nyx.keystore.v1`              | `lib/wallet/storage.ts`      | **No** — wallet removal only | AES-256-GCM encrypted wallet blob (version, KDF params, salt, IV, ciphertext, public key). Never contains the plaintext secret key.   |
+| `nyx.contracts.recent.v1`      | `lib/soroban/recent.ts`      | Yes                          | JSON array of up to 8 recent contract simulation entries: `contractId`, `functionName`, `lastUsedAt`. Never contains argument values. |
+| `nyx.backup-verification.v1`   | `lib/backup-verification.ts` | Yes                          | Non-secret verified/unverified flag keyed to the public key, with timestamp. Never contains the secret key or any part of it.         |
+| `nyx:anchors:sep24:pending:v1` | `lib/anchors/sep24.ts`       | Yes                          | JSON object of in-progress SEP-24 anchor deposit/withdraw session IDs. Never contains SEP-10 tokens or funds.                         |
 
 **Rules**:
 
@@ -531,3 +532,35 @@ account, asset, search, and transaction data needed to serve those requests,
 as well as ordinary connection metadata such as the client's IP address.
 Submitted transactions are signed before they reach Horizon; the plaintext
 secret key and wallet password are not sent to Horizon.
+
+### Soroban inspection, tx tracking, backup verification (issues #69, #74, #29)
+
+- **Transaction inspector (#69):** `lib/soroban/inspect.ts` decodes a
+  pasted envelope locally — no signing, submission, or approve
+  affordance, and the pasted XDR is never sent anywhere. The only
+  network calls are the read-only RPC `getHealth` / `getLatestLedger` /
+  `getNetwork` checks that supply the current ledger for the
+  auth-expiry warning; a wrong-network or unreachable RPC leaves expiry
+  explicitly unchecked rather than assumed safe, and never blocks the
+  rest of the review. Anything undecodable is an explicit
+  cannot-review state, never a partial pass. Future signing must reuse
+  this review surface and its warnings (foreign/expired auth, write
+  footprint on held asset contracts, fee threshold, unknown host
+  function).
+- **Submitted-transaction tracking (#74):** grafted onto the existing
+  durable tracker (`lib/stellar/tx-tracker.ts`, `nyx.tx_tracker.v1`) —
+  there is no second tracker store. Only hash, network, account,
+  destination/issuer, asset, amount, kind (payment / trustline add /
+  trustline remove), and submission time are persisted. Tracking never
+  resubmits, rebuilds, or re-signs; a hash not found inside the
+  tracking window stays pending, then becomes unknown with an explorer
+  link — never assumed failed or successful. Polling stops on lock,
+  and logout erases tracked submissions.
+- **Backup verification (#29):** the create flow's existing one-time
+  secret display remains the only secret-display surface. Verification
+  re-entry is masked, paste-disabled, attempt-limited, compared in
+  memory only, and cleared on lock/navigation; only a non-secret
+  verified/unverified flag keyed to the public key is persisted
+  (`nyx.backup-verification.v1`). Later-verify derives the public key
+  from the re-entered secret transiently — maintainer confirmation of
+  this handling is requested before merge, per the issue.

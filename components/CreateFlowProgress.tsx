@@ -1,5 +1,5 @@
 /** Which screen of the setup flow is showing. */
-export type CreateStage = "choice" | "backup" | "password" | "done";
+export type CreateStage = "choice" | "backup" | "verify" | "password" | "done";
 export type CreateMode = "create" | "import";
 
 export interface FlowStep {
@@ -16,6 +16,7 @@ export function flowSteps(mode: CreateMode): FlowStep[] {
     ? [
         { id: "choice", label: "Create" },
         { id: "backup", label: "Save secret" },
+        { id: "verify", label: "Verify backup" },
         { id: "password", label: "Set password" },
         { id: "done", label: "Done" },
       ]

@@ -16,6 +16,7 @@ vi.mock("../lib/stellar/client", () => ({
 import {
   applyTrackerMaintenance,
   classifyHorizonTransaction,
+  clearTrackedTransactions,
   extractResultCodes,
   fetchHorizonTransaction,
   loadTrackedTransactions,
@@ -29,6 +30,7 @@ import {
   retireTrackedTransaction,
   saveTrackedTransaction,
   trackTransactionUntilFinal,
+  trackedHistoryBadge,
   TRACKER_MAX_ENTRIES,
   TRACKER_RETENTION_MS,
   TRACKING_WINDOW_MS,
@@ -519,5 +521,62 @@ describe("history reconciliation", () => {
     expect(retired).toEqual([HASH_A]);
     const left = loadTrackedTransactions({ storage, nowMs: NOW });
     expect(left.map((e) => e.hash)).toEqual([HASH_B]);
+  });
+});
+
+describe("issue #74 graft: trustline kind, logout clear, history badge", () => {
+  it("records and reloads a trustline submission kind", () => {
+    const storage = memoryStorage();
+    const entry = recordSubmittedTransaction(
+      input({
+        assetCode: "USDC",
+        assetIssuer: DEST,
+        amountStroops: "0",
+        kind: "trustline-add",
+      }),
+      { storage, nowMs: NOW }
+    )!;
+    expect(entry.kind).toBe("trustline-add");
+    expect(loadTrackedTransactions({ storage, nowMs: NOW })[0].kind).toBe(
+      "trustline-add"
+    );
+  });
+
+  it("rejects stored entries with an unknown kind", () => {
+    const bad = { ...pendingEntry(), kind: "swap" };
+    const parsed = parseTrackerState(
+      JSON.stringify({ version: TX_TRACKER_SCHEMA_VERSION, entries: [bad] })
+    );
+    expect(parsed.entries).toEqual([]);
+    expect(parsed.discarded).toBe(true);
+  });
+
+  it("never synthesises a payment history row for a trustline entry", () => {
+    const trustline: TrackedTransaction = {
+      ...pendingEntry(),
+      status: "success",
+      kind: "trustline-remove",
+      amountStroops: "0",
+    };
+    expect(mergeTrackedIntoHistory([], [trustline], ACCOUNT)).toEqual([]);
+  });
+
+  it("clearTrackedTransactions erases the whole store (logout)", () => {
+    const storage = memoryStorage();
+    recordSubmittedTransaction(input(), { storage, nowMs: NOW });
+    expect(storage.map.has(TX_TRACKER_STORAGE_KEY)).toBe(true);
+    clearTrackedTransactions({ storage });
+    expect(storage.map.has(TX_TRACKER_STORAGE_KEY)).toBe(false);
+    expect(loadTrackedTransactions({ storage, nowMs: NOW })).toEqual([]);
+  });
+
+  it("a failed transaction never carries a confirmed history badge", () => {
+    expect(trackedHistoryBadge(true, "success")).toEqual({
+      tone: "success",
+      label: "tracked · confirmed in history",
+    });
+    expect(trackedHistoryBadge(true, "failed")?.tone).toBe("danger");
+    expect(trackedHistoryBadge(false, "success")?.tone).toBe("danger");
+    expect(trackedHistoryBadge(true, undefined)).toBeNull();
   });
 });
