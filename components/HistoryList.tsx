@@ -25,6 +25,11 @@ import {
   type HistoryNote,
 } from "../lib/history-notes";
 import { friendlyErrorMessage } from "../lib/errors";
+import {
+  mergeTrackedIntoHistory,
+  retireReconciledTransactions,
+} from "../lib/stellar/tx-tracker";
+import { useTxTracker } from "./useTxTracker";
 import { formatHistoryReceipt } from "../lib/history/receipt";
 import {
   formatAbsoluteHistoryTime,
@@ -138,6 +143,7 @@ export function HistoryList({
   // Merged-while-viewing detection for this view (see lifecycle.ts).
   const [wasFunded, setWasFunded] = useState(false);
   const [entries, setEntries] = useState<HistoryOperationEntry[]>([]);
+  const { entries: tracked, refresh: refreshTracked } = useTxTracker();
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
   const [loadingInitial, setLoadingInitial] = useState(false);
@@ -373,6 +379,7 @@ export function HistoryList({
         added = reconciled.addedCount;
         return reconciled.entries;
       });
+      if (retireReconciledTransactions(page.entries.map((e) => e.hash), { network: stellarConfig.name, account: publicKey }).length > 0) refreshTracked();
       setAnnouncement(
         added > 0
           ? `Activity refreshed. ${added} new ${added === 1 ? "entry" : "entries"} added.`
@@ -387,7 +394,7 @@ export function HistoryList({
     } finally {
       if (id === refreshRequestId.current) setRefreshing(false);
     }
-  }, [publicKey, notFunded, refreshing, loadInitial, formatError]);
+  }, [publicKey, notFunded, refreshing, loadInitial, formatError, refreshTracked]);
 
   useEffect(() => {
     if (!notFunded && (reserve !== null || balances.length > 0)) {
@@ -464,7 +471,16 @@ export function HistoryList({
   );
 
   if (!publicKey) return null;
-  const groups = groupHistoryEntries(entries);
+  const shownEntries: HistoryOperationEntry[] = mergeTrackedIntoHistory(
+    entries as HistoryEntry[],
+    tracked,
+    publicKey
+  ).map((entry) =>
+    "operationType" in entry
+      ? (entry as HistoryOperationEntry)
+      : { ...entry, operationType: "payment" }
+  );
+  const groups = groupHistoryEntries(shownEntries);
 
   const lifecycle = deriveAccountLifecycle({
     notFunded,
@@ -582,8 +598,8 @@ export function HistoryList({
       {entries.length > 0 && (
         <HistorySummaryView summary={summary} hasMore={nextCursor !== null} />
       )}
-      {entries.length === 0 && !loadingInitial && !initialError && !notFunded ? (        <p className="text-sm text-dim dark:text-dim-dark">No transactions yet on this account.</p>
-      ) : entries.length === 0 ? null : (
+      {shownEntries.length === 0 && !loadingInitial && !initialError && !notFunded ? (        <p className="text-sm text-dim dark:text-dim-dark">No transactions yet on this account.</p>
+      ) : shownEntries.length === 0 ? null : (
         <div className="flex flex-col gap-5">
           {groups.map((group) => (
             <section key={group.key} aria-labelledby={`history-group-${group.key}`}>
