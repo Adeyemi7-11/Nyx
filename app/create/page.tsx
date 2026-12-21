@@ -9,6 +9,11 @@ import { Input } from "../../components/ui/Input";
 import { FormErrorSummary } from "../../components/ui/FormErrorSummary";
 import { PasswordInput } from "../../components/ui/PasswordInput";
 import { useSensitiveField } from "../../components/useSensitiveField";
+import {
+  CreateFlowProgress,
+  type CreateStage,
+} from "../../components/CreateFlowProgress";
+import { useLeaveGuard } from "../../components/useLeaveGuard";
 import { useWallet } from "../../components/WalletProvider";
 import { createWallet, finalizeWallet, isValidSecretKey } from "../../lib/wallet/wallet";
 import { MIN_PASSWORD_LENGTH } from "../../lib/wallet/keystore";
@@ -24,7 +29,11 @@ import { recordBackupConfirmed } from "../../lib/wallet/security-log";
 const RECOVERY_GUIDE_URL = "https://github.com/NoctraHQ/Nyx/blob/main/docs/recovery.md";
 
 /** Which step of the setup flow the user is on. */
-type Stage = "choice" | "backup" | "password";
+type Stage = CreateStage;
+
+const LEAVE_MESSAGE =
+  "Your secret key is shown only once and will not be shown again. " +
+  "If you leave now without saving it, you may lose access to this wallet. Leave anyway?";
 
 /**
  * Wallet setup: create a brand-new keypair (with a one-time secret key
@@ -48,6 +57,13 @@ export default function CreateWalletPage() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  // Armed only while the one-time secret is on screen and not yet confirmed
+  // as saved; disarms on confirmation and never runs on any other step.
+  useLeaveGuard(
+    stage === "backup" && secretKey !== null && !confirmedBackup,
+    LEAVE_MESSAGE
+  );
   const [submitAttempted, setSubmitAttempted] = useState(false);
   const [submitCount, setSubmitCount] = useState(0);
   const errorSummaryRef = useRef<HTMLDivElement>(null);
@@ -158,6 +174,7 @@ export default function CreateWalletPage() {
       setImportValue("");
       setPassword("");
       setConfirmPassword("");
+      setStage("done");
       router.replace("/");
     } catch (e) {
       console.error(friendlyErrorMessage(e));
@@ -169,6 +186,7 @@ export default function CreateWalletPage() {
 
   return (
     <div className="mx-auto flex max-w-md flex-col gap-5">
+      <CreateFlowProgress mode={mode} stage={stage} />
       {replacing && stage === "choice" && (
         <div className="rounded-xl border border-danger/30 bg-danger/5 p-4 text-sm text-ink dark:text-ink-dark">
           This browser already holds a wallet. Creating or importing a new one
@@ -343,6 +361,15 @@ export default function CreateWalletPage() {
               which takes a second or two.
             </p>
           </form>
+        </Card>
+      )}
+
+      {stage === "done" && (
+        <Card>
+          <CardTitle>Wallet ready</CardTitle>
+          <p className="text-sm text-dim dark:text-dim-dark" role="status">
+            Your wallet is encrypted and saved. Taking you to your dashboard…
+          </p>
         </Card>
       )}
     </div>

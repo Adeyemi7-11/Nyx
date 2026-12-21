@@ -10,6 +10,8 @@ import { FormErrorSummary } from "./ui/FormErrorSummary";
 import { useWallet } from "./WalletProvider";
 import { useConnectivity } from "./ConnectivityProvider";
 import { connectivityGuidance } from "../lib/connectivity";
+import { orderBalances } from "../lib/assets/preferences";
+import { useAssetPreferences } from "./useAssetPreferences";
 import {
   buildSendTransaction,
   estimateFeeXlm,
@@ -144,6 +146,8 @@ export function SendForm() {
     friendlyError,
     refresh,
   } = useWallet();
+
+  const { prefs: assetPrefs } = useAssetPreferences(publicKey);
 
   const [destination, setDestination] = useState("");
   // Bumped on every destination edit; lookups only count for their epoch.
@@ -390,7 +394,9 @@ export function SendForm() {
 
   const assetOptions = useMemo(
     () =>
-      balances.map((b) => ({
+      // Ordering only: pinned first, then XLM, then A-Z. Selection and
+      // validation are unchanged.
+      orderBalances(balances, assetPrefs.pinned).map((b) => ({
         key: b.assetIssuer ? `${b.assetCode}:${b.assetIssuer}` : "native",
         label:
           b.assetCode === "native"
@@ -398,7 +404,7 @@ export function SendForm() {
             : `${b.assetCode} — ${b.assetIssuer?.slice(0, 8)}…`,
         balance: b,
       })),
-    [balances]
+    [balances, assetPrefs.pinned]
   );
 
   const selected = assetOptions.find((o) => o.key === assetKey);
