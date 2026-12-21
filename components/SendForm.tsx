@@ -20,6 +20,7 @@ import {
   isValidMemo,
   isAmountWithinBalance,
   percentageOfSpendable,
+  spendableAfterFee,
 } from "../lib/stellar/validation";
 import { explorerTxUrl, stellarConfig } from "../lib/stellar/config";
 import { MIN_REFRESH_INTERVAL_MS } from "../lib/stellar/client";
@@ -181,6 +182,12 @@ export function SendForm() {
         ? null
         : percentageOfSpendable(spendable, basisPoints),
   }));
+  const maxAmount =
+    isNativeAsset && !reserve
+      ? null
+      : isNativeAsset
+        ? spendableAfterFee(spendable, feeXlm ?? "0.0000100")
+        : spendable;
   const amount =
     selectedPercentage === null
       ? manualAmount
@@ -832,6 +839,24 @@ export function SendForm() {
                 {shortcut.label}
               </Button>
             ))}
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={maxAmount === null || maxAmount === "0"}
+              aria-label={
+                maxAmount === null
+                  ? "Max amount unavailable until reserve data loads"
+                  : `Max sendable amount after fee is ${maxAmount}`
+              }
+              onClick={() => {
+                if (maxAmount) {
+                  setSelectedPercentage(null);
+                  setManualAmount(maxAmount);
+                }
+              }}
+            >
+              Max
+            </Button>
           </div>
           {isNativeAsset && !reserve ? (
             <p className="mt-1 text-xs text-dim">

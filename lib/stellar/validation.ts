@@ -146,6 +146,12 @@ export function percentageOfSpendable(
  *
  * @returns negative if a < b, 0 if equal, positive if a > b.
  */
+/** Exact fee-aware maximum: spendable minus fee, floored at zero. */
+export function spendableAfterFee(spendable: string, fee: string): string {
+  const stroops = toStroops(spendable.trim()) - toStroops(fee.trim());
+  return stroopsToAmount(stroops > 0n ? stroops : 0n);
+}
+
 export function compareAmounts(a: string, b: string): number {
   const scale = (value: string): bigint => {
     const [whole, frac = ""] = value.split(".");

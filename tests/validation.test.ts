@@ -10,6 +10,7 @@ import {
   isValidIssuer,
   isValidMemo,
   percentageOfSpendable,
+  spendableAfterFee,
   subtractAmounts,
   toStroops,
   stroopsToAmount,
@@ -188,5 +189,12 @@ describe("exact decimal helpers", () => {
     expect(stroopsToAmount(123_456_789n)).toBe("12.3456789");
     expect(stroopsToAmount(10_000_000n)).toBe("1");
     expect(stroopsToAmount(0n)).toBe("0");
+  });
+});
+
+describe("spendableAfterFee", () => {
+  it("subtracts the fee exactly and floors at zero", () => {
+    expect(spendableAfterFee("10", "0.0000100")).toBe("9.9999900");
+    expect(spendableAfterFee("0.0000050", "0.0000100")).toBe("0");
   });
 });
