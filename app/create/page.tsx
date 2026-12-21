@@ -9,6 +9,7 @@ import { Card, CardTitle } from "../../components/ui/Card";
 import { Input } from "../../components/ui/Input";
 import { FormErrorSummary } from "../../components/ui/FormErrorSummary";
 import { PasswordInput } from "../../components/ui/PasswordInput";
+import { CopyButton } from "../../components/ui/CopyButton";
 import { useSensitiveField } from "../../components/useSensitiveField";
 import {
   CreateFlowProgress,
@@ -304,6 +305,7 @@ export default function CreateWalletPage() {
             label={t("create.publicKeyLabel")}
             value={publicKey}
             copyLabel={t("create.copy")}
+            copyable
             copiedLabel={t("create.copied")}
           />
           <div className="mt-3">
@@ -459,30 +461,27 @@ export default function CreateWalletPage() {
   );
 }
 
-/** Monospace, selectable display for key material with a copy button. */
+/**
+ * Monospace, selectable display for key material. Only public values get a
+ * copy button (issue #22): the secret key is never offered for copying,
+ * because clipboard managers and sync services silently retain it. Write
+ * the secret down instead.
+ */
 function ReadOnlyField({
   label,
   value,
   copyLabel,
   copiedLabel,
   danger = false,
+  copyable = false,
 }: {
   label: string;
   value: string;
   copyLabel: string;
   copiedLabel: string;
   danger?: boolean;
+  copyable?: boolean;
 }) {
-  const [copied, setCopied] = useState(false);
-  const copy = () => {
-    void navigator.clipboard
-      .writeText(value)
-      .then(() => {
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2000);
-      })
-      .catch(() => setCopied(false));
-  };
   return (
     <div className="mt-4">
       <p className="text-sm font-medium text-ink dark:text-ink-dark">{label}</p>
@@ -495,10 +494,16 @@ function ReadOnlyField({
         >
           {value}
         </code>
-        <Button variant="ghost" onClick={copy}>
-          {copied ? copiedLabel : copyLabel}
-        </Button>
+        {copyable && (
+          <CopyButton value={value} label={copyLabel} copiedLabel={copiedLabel} variant="ghost" />
+        )}
       </div>
+      {danger && (
+        <p className="mt-1 text-xs text-dim dark:text-dim-dark">
+          No copy button on purpose: clipboard managers and sync services can
+          retain copied secrets. Write this key down somewhere safe instead.
+        </p>
+      )}
     </div>
   );
 }

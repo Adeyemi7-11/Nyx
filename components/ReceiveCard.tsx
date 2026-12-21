@@ -6,6 +6,7 @@ import { QRCodeSVG } from "qrcode.react";
 
 import { Card, CardTitle } from "./ui/Card";
 import { Button } from "./ui/Button";
+import { CopyButton } from "./ui/CopyButton";
 import { ExternalLink } from "./ui/ExternalLink";
 import { useLocale } from "./LocaleProvider";
 import { useWallet } from "./WalletProvider";
@@ -13,6 +14,7 @@ import { AddressFingerprint } from "./AddressFingerprint";
 import { useConnectivity } from "./ConnectivityProvider";
 import { stellarConfig, explorerAccountUrl } from "../lib/stellar/config";
 import { BRAND_ROSE, SURFACE_WHITE } from "../lib/theme";
+import { addressFingerprint, copyText } from "../lib/clipboard";
 import { friendlyErrorMessage } from "../lib/errors";
 import { deriveAccountLifecycle } from "../lib/stellar/lifecycle";
 import { ESTIMATED_BASE_RESERVE_STROOPS } from "../lib/stellar/reserves";
@@ -66,7 +68,8 @@ export function ReceiveCard() {
   const copy = async () => {
     setCopyError(null);
     try {
-      await navigator.clipboard.writeText(publicKey);
+      const result = await copyText(publicKey);
+      if (result.status !== "copied") throw new Error("copy failed");
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch (e) {
@@ -231,10 +234,15 @@ export function ReceiveCard() {
       )}
       <p className="mt-4 break-all font-mono text-xs text-ink dark:text-ink-dark">{publicKey}</p>
       <AddressFingerprint address={publicKey} className="mt-4 text-left" />
+      <p className="mt-3 text-xs text-dim dark:text-dim-dark">
+        Verify fingerprint{" "}
+        <span className="font-mono font-semibold text-ink dark:text-ink-dark">
+          {addressFingerprint(publicKey)}
+        </span>{" "}
+        after pasting — if it differs, something swapped your clipboard.
+      </p>
       <div className="mt-4 flex flex-wrap justify-center gap-3">
-        <Button variant="secondary" onClick={() => void copy()}>
-          {copied ? t("receive.copied") : t("receive.copyAddress")}
-        </Button>
+        <CopyButton value={publicKey} label={t("receive.copyAddress")} copiedLabel={t("receive.copied")} />
         <Button variant="secondary" onClick={() => void share()}>
           {copied ? "Copied!" : canShare ? "Share address" : "Copy to share"}
         </Button>
@@ -258,6 +266,12 @@ export function ReceiveCard() {
           {copyError}
         </p>
       )}
+      <p className="mt-2 text-xs text-dim dark:text-dim-dark">
+        Nyx tries to clear the copied address after 60 seconds if your
+        clipboard still holds it and your browser allows checking. Clipboard
+        managers and sync to other devices may keep their own copy, so
+        clearing is best-effort, not guaranteed.
+      </p>
       {snapshot.state === "offline" && (
         <p
           role="status"

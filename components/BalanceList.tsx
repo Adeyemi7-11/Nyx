@@ -8,6 +8,10 @@ import { Button } from "./ui/Button";
 import { Input } from "./ui/Input";
 import { ExternalLink } from "./ui/ExternalLink";
 import { AssetDetail } from "./AssetDetail";
+import {
+  LiquidityPoolPositions,
+  useLiquidityPoolPositions,
+} from "./LiquidityPoolPositions";
 import { HideZeroToggle, PinToggle } from "./AssetPreferenceControls";
 import { useWallet } from "./WalletProvider";
 import {
@@ -28,6 +32,7 @@ import {
   type FriendbotOutcome,
 } from "../lib/stellar/friendbot";
 import { deriveAccountLifecycle } from "../lib/stellar/lifecycle";
+import { copyText } from "../lib/clipboard";
 import { ESTIMATED_BASE_RESERVE_STROOPS } from "../lib/stellar/reserves";
 import {
   assetMetadataKey,
@@ -299,8 +304,8 @@ function ContractAssetsSection({ publicKey }: { publicKey: string | null }) {
 
   async function copyContractId(contractId: string) {
     try {
-      if (!navigator.clipboard?.writeText) throw new Error("no clipboard");
-      await navigator.clipboard.writeText(contractId);
+      const result = await copyText(contractId);
+      if (result.status !== "copied") throw new Error("no clipboard");
       setCopyMessage(`Copied contract id ${truncateContractId(contractId)}.`);
     } catch {
       setCopyMessage(`Copy failed. Full contract id: ${contractId}`);
@@ -501,6 +506,7 @@ export function BalanceList({
   previouslyFunded?: boolean;
 } = {}) {
   const {
+    account,
     balances,
     reserve,
     notFunded,
@@ -686,6 +692,8 @@ export function BalanceList({
       if (runRef.current === run) busyRef.current = false;
     }
   }
+
+  const poolPositions = useLiquidityPoolPositions(account, fetchedAt);
 
   const assetMetadata = useAssetMetadata(
     balances
@@ -1034,6 +1042,11 @@ export function BalanceList({
         />
       )}
     </Card>
+      <LiquidityPoolPositions
+        result={poolPositions.result}
+        directBalances={balances}
+        loading={poolPositions.loading}
+      />
       {balances.length > 0 && (
         <Card>
           <div className="flex items-center justify-between">

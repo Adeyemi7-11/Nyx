@@ -1518,3 +1518,83 @@ response arriving after lock — none may render or fetch sensitive data.
 - [ ] A disabled anchor shows "Disabled by anchor" in its own anchor cell, is
       dimmed and sorted last; an anchor with no `enabled` field says
       "Availability not advertised".
+## 34. Liquidity-pool share positions (issue #50)
+
+Automated coverage is `tests/liquidity-pools.test.ts` (detection incl.
+zero trustlines and both Horizon asset-type spellings, exact pro-rata
+math incl. 100% holder, dust rounding to zero, very large reserves,
+gone issuer, snapshot skew, same-pair different fee tiers, unavailable
+pool data) and `tests/components/liquidity-pool-positions.test.tsx`.
+
+Read-only testnet verification actually performed 2026-12-21 (no
+transactions signed or submitted): Horizon testnet account
+`GDT524NILBGWTUNIEIOXTTUBN5FSA7N3NGD3WTJQR2U3CHEPKY3BKNMK` holds
+100.0000000 shares (`asset_type: liquidity_pool_shares`) of pool
+`fffe41b70a6a47d078bfcff3bb12862bde40324d7e4e482466d33e5e709871ca`
+(fee 30 bp, total shares 100.0000000, reserves 100 TEST /
+100 TESTASSET, last modified ledger 5962326). Pro-rata underlying
+computed with the module's floor formula: 1,000,000,000 stroops
+(100 units) of each reserve — the 100%-holder case. This verified
+live Horizon shapes and math only; rendering that account end-to-end
+in the Nyx UI was not done (it is not a Nyx wallet), so the manual
+UI pass below remains open.
+
+- [ ] Import/create a testnet account holding pool shares (join a pool
+      externally; Nyx cannot deposit) and confirm the dashboard and
+      `/trustlines` show a distinct **Liquidity pool positions** card:
+      pair assets with issuers, fee tier, share amount/percentage,
+      underlying equivalents, and the read-only explainer.
+- [ ] Hold a reserve asset directly as well and confirm **Combined
+      exposure** equals direct + pool underlying, with shares not
+      counted as the reserve asset.
+- [ ] Block the Horizon pool endpoint in DevTools and refresh: shares
+      still render with underlying marked unknown.
+- [ ] Confirm ordinary XLM/issued balances are unchanged and pool
+      shares never appear as a spendable asset row.
+## 35. Clipboard and secret-display hygiene (issue #22)
+
+Automated coverage: `tests/clipboard.test.ts` (helper success, denial,
+unavailable API, secret refusal, auto-clear race/read-back denial, source
+audit for ad-hoc clipboard writes) and
+`tests/components/copy-button.test.tsx` (announcement, manual-selection
+fallback, secret refusal). The manual pass below covers real browser
+permission behaviour the mocks cannot.
+
+### Desktop (Chromium and Firefox)
+
+- [ ] **Receive copy + fingerprint:** on `/receive`, note the fingerprint
+      (`GABCDE…UVWXYZ`), click **Copy address**, paste into a text editor,
+      and confirm the pasted address starts/ends with the fingerprint.
+      Screen reader announces "address copied".
+- [ ] **Auto-clear (best-effort):** copy the receive address, wait 60s
+      without copying anything else, then paste — on browsers that allow
+      clipboard read-back the paste is empty. Copy something else within
+      the 60s and confirm that newer content survives past the deadline.
+      Where read-back is denied, confirm nothing is wiped and the UI copy
+      does not promise clearing.
+- [ ] **Permission denied:** deny clipboard permission (site settings) or
+      serve over plain HTTP on a non-localhost origin, click **Copy
+      address**, and confirm selectable fallback text appears with a
+      manual-copy instruction, no error page, and the address is intact.
+- [ ] **Send verify-on-paste:** paste a valid `G…` destination into
+      `/send`; the fingerprint warning appears (non-blocking) and matches
+      the destination's first/last six characters. Review shows the
+      grouped fingerprint for plain, contact, and federated destinations.
+- [ ] **Secret has no copy button:** create a wallet; the public key has a
+      **Copy** button, the secret key does not, and the "clipboard
+      managers and sync services" note is shown. Confirm no copy control
+      exists for passwords on `/create` or `/unlock`.
+
+### Mobile (Chromium Android / Safari iOS, 390×844)
+
+- [ ] **Receive copy:** tap **Copy address**, paste into another app, and
+      verify the fingerprint. Note any OS clipboard toast/history entry —
+      record it; Nyx cannot suppress OS-level retention.
+- [ ] **Clipboard sync:** with cross-device clipboard sync enabled, copy
+      the address and check whether it appears on the paired device;
+      record the result against the best-effort auto-clear copy.
+- [ ] **Permission-denied / unavailable:** in a browser or webview without
+      Clipboard API access, confirm the selectable fallback appears and
+      long-press selection copies the full address without truncation.
+- [ ] **Screen reader:** with TalkBack/VoiceOver, copy success and failure
+      are announced, and the fingerprint is reachable and readable.
