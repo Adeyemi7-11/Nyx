@@ -15,6 +15,7 @@ import {
 } from "../lib/stellar/payments";
 import { getFeeTiers } from "../lib/stellar/fees";
 import {
+  classifyDestinationInput,
   isValidAddress,
   isValidAmount,
   isValidMemo,
@@ -105,6 +106,15 @@ export function SendForm() {
   const [destination, setDestination] = useState("");
   // Bumped on every destination edit; lookups only count for their epoch.
   const [destinationEpoch, setDestinationEpoch] = useState(0);
+  /**
+   * A paste-guard warning to show beneath the destination field. Set when
+   * classifyDestinationInput catches a problematic paste (secret key, muxed
+   * address, internal whitespace); cleared on the next valid edit.
+   * Never contains the original secret value.
+   */
+  const [destinationPasteWarning, setDestinationPasteWarning] = useState<string | null>(
+    null
+  );
   const [lookup, setLookup] = useState<FederationLookup | null>(null);
   // Monotonic token so a slow lookup can never overwrite a newer input.
   const federationRequest = useRef(0);
@@ -275,6 +285,91 @@ export function SendForm() {
     // on it would retrigger the lookup after every state change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [destination]);
+
+  /**
+   * Paste guard for the destination field. Runs on both the `onPaste` event
+   * (before the value lands in state) and on `onChange` (catches
+   * autofill / drag-and-drop that do not fire paste).
+   *
+   * Contract:
+   *  • Secret-shaped input is cleared immediately and never stored, logged,
+   *    or echoed back — the warning does not contain the pasted value.
+   *  • Muxed addresses are cleared with a specific "unsupported" message.
+   *  • Internal whitespace (address split across lines) is cleared with a
+   *    prompt to paste the full unbroken address.
+   *  • Outer whitespace is silently trimmed so a valid address with trailing
+   *    newline from a chat app just works.
+   *  • Normal typing and autofill of valid addresses are unaffected.
+   *
+   * Returns `true` when the caller should allow the value through (possibly
+   * normalised); returns `false` when the value was blocked and cleared.
+   */
+  const applyDestinationPasteGuard = (value: string): boolean => {
+    // Run the classifier first — secret-key detection must happen before the
+    // federation bypass so that `<secret>*anything` cannot slip through.
+    const result = classifyDestinationInput(value);
+
+    if (result.kind === "secret-key") {
+      // Clear the field immediately — do not echo the value.
+      setDestination("");
+      setDestinationEpoch((epoch) => epoch + 1);
+      setSelectedContact(null);
+      setFieldErrors((errs) => ({ ...errs, destination: "" }));
+      setDestinationPasteWarning(
+        "That looks like a secret key — never share it. " +
+          "If you pasted it anywhere public, move your funds to a new wallet immediately."
+      );
+      return false;
+    }
+
+    if (result.kind === "muxed") {
+      setDestination("");
+      setDestinationEpoch((epoch) => epoch + 1);
+      setSelectedContact(null);
+      setFieldErrors((errs) => ({ ...errs, destination: "" }));
+      setDestinationPasteWarning(
+        "Muxed (M…) addresses are not supported as destinations. " +
+          "Ask the recipient for their base G… account address."
+      );
+      return false;
+    }
+
+    if (result.kind === "internal-whitespace") {
+      setDestination("");
+      setDestinationEpoch((epoch) => epoch + 1);
+      setSelectedContact(null);
+      setFieldErrors((errs) => ({ ...errs, destination: "" }));
+      setDestinationPasteWarning(
+        "The pasted address contains spaces or line breaks. " +
+          "Copy the full unbroken address and paste it again."
+      );
+      return false;
+    }
+
+    // Federation addresses (`name*domain`) bypass the classifier — only once
+    // we know the value is not secret-shaped. A bare `*` or a string that
+    // starts or ends with `*` is not a valid fed address and falls through to
+    // normal validation rather than bypassing.
+    const isFed =
+      value.includes("*") &&
+      value.indexOf("*") > 0 &&
+      value.indexOf("*") < value.length - 1;
+    if (isFed) {
+      setDestinationPasteWarning(null);
+      return true;
+    }
+
+    // "ok": store the trimmed, normalised address so a space-padded paste
+    // lands clean without a spurious validation error.
+    if (result.kind === "ok") {
+      setDestinationPasteWarning(null);
+      return true;
+    }
+
+    // "invalid": let the value through; field-level validation will explain.
+    setDestinationPasteWarning(null);
+    return true;
+  };
 
   const validateFields = (): boolean => {
     const errs: Record<string, string> = {};
@@ -478,6 +573,7 @@ export function SendForm() {
   const reset = () => {
     setDestination("");
     setSelectedContact(null);
+    setDestinationPasteWarning(null);
     federationRequest.current += 1;
     setLookup(null);
     setManualAmount("");
@@ -619,10 +715,25 @@ export function SendForm() {
           placeholder="G… or name*domain"
           value={destination}
           list="nyx-contact-addresses"
+          onPaste={(e) => {
+            const pasted = e.clipboardData.getData("text");
+            if (!applyDestinationPasteGuard(pasted)) {
+              e.preventDefault();
+            }
+          }}
           onChange={(e) => {
-            setDestination(e.target.value);
+            const value = e.target.value;
+            // Guard runs on every change to also catch autofill / drag-drop.
+            // If blocked the guard already called setDestination("") itself,
+            // so we return without updating state again.
+            if (!applyDestinationPasteGuard(value)) return;
+            // Use the classifier's trimmed address when available so a
+            // space-padded paste lands clean without a spurious error.
+            const classified = classifyDestinationInput(value);
+            const normalised = classified.kind === "ok" ? classified.address : value;
+            setDestination(normalised);
             setDestinationEpoch((epoch) => epoch + 1);
-            if (selectedContact && e.target.value.trim() !== selectedContact.address) {
+            if (selectedContact && normalised.trim() !== selectedContact.address) {
               setSelectedContact(null);
             }
           }}
@@ -688,6 +799,11 @@ export function SendForm() {
         )}
         {showAddressBook && (
           <AddressBook onSelect={pickContact} onChanged={reloadContacts} />
+        )}
+        {destinationPasteWarning && (
+          <p className="text-sm text-danger" role="alert">
+            {destinationPasteWarning}
+          </p>
         )}
         {federation.status === "resolving" && (
           <p className="text-sm text-dim dark:text-dim-dark" role="status">
