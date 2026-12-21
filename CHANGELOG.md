@@ -23,6 +23,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   listed, partial totals are labelled, stale snapshots are marked stale, and
   refresh respects visibility and rate limits. Mainnet pricing is deferred by
   ADR.
+- **Privacy and network-observability design** (`docs/privacy.md`): request
+  inventory with identifiers and observers, data-flow by locked/unlocked/
+  background state, minimisation options with trade-offs, draft user-facing
+  disclosure (pending maintainer approval), and a prioritised maintainer
+  backlog. Docs-only; no network or key-handling behaviour changed.
 - **Testnet deployment setup** (`netlify.toml`): Next.js runtime on Node 20
   with `NEXT_PUBLIC_STELLAR_NETWORK=testnet`, a commit-stamped build
   (`NEXT_PUBLIC_COMMIT_SHA`, shown in the footer and on `/status`), and PR

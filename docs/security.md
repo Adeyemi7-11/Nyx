@@ -298,6 +298,16 @@ Instead it reinforces checks the browser and the user control:
 Copy checklist for reviewers lives in
 [docs/testing-checklist.md](testing-checklist.md#31-anti-phishing-cues-and-copy-checklist-issue-23).
 
+## Privacy and network observability
+
+The developer-facing privacy design is [privacy.md](privacy.md): it maps every
+outbound request (including what Horizon, the hosting provider, federation
+lookups, anchors, and Soroban RPC learn), covers locked/unlocked/background
+states, evaluates minimisation options with their limits, and holds the
+draft user-facing disclosure and prioritised maintainer backlog. It is a
+design document; no network-send or keystore/session behaviour changed with
+it.
+
 ## If the user's device is compromised
 
 Advise users (and remember when testing):

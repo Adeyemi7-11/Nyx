@@ -359,6 +359,14 @@ Persistence invariants:
 - Drafts expire after 30 minutes (`SEND_DRAFT_MAX_AGE_MS`), or after 2 minutes (`SEND_DRAFT_LOCK_GRACE_MS`) when the wallet stays locked (`nyx.wallet_locked_at.v1`), and are cleared immediately on success, explicit discard, network mismatch, account mismatch, or logout.
 - Concurrent tabs editing the same draft follow explicit last-writer-wins synchronization via the `storage` event, forcing return to `editing`, revalidation, and a visible notice.
 
+## Privacy design
+
+[privacy.md](privacy.md) maps every outbound request and its observers
+(Horizon, hosting, federation domains, anchors, Soroban RPC), separates
+locked/unlocked/background-tab states, evaluates minimisation options and
+their limits, and lists a prioritised maintainer backlog. It is design-only;
+network-send behaviour is unchanged.
+
 ## Key invariants
 
 - **UI never talks to Horizon directly, and only `lib/wallet/` touches key
