@@ -788,3 +788,12 @@ the manual pass below on a mobile browser (HTTPS or `localhost`):
 - [ ] Change asset and resolution and verify the previous request is
       cancelled, new data is fetched, and previous data is marked stale
       while loading and after a fetch error.
+## 26. Payment receipt (issue #112)
+
+- [ ] Complete a testnet payment and verify the receipt matches the confirmed review values: destination, asset and issuer, amount, memo (when present), fee, network, hash, timestamp, and explorer link.
+- [ ] For XLM, the receipt and copied summary both say `XLM`, not `native`.
+- [ ] With no memo, neither the receipt card nor copied summary contains a Memo row.
+- [ ] With a custom asset and a memo, the copied summary includes the same asset issuer and memo as the card.
+- [ ] If clipboard access is unavailable, the page displays selectable receipt text with instructions to copy it manually.
+- [ ] Long issuer and memo values wrap without causing horizontal overflow on a narrow viewport.
+- [ ] Use **Send another** and verify the previous receipt is cleared.
