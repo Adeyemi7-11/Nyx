@@ -34,6 +34,7 @@ import {
 import { AssetSearch } from "./AssetSearch";
 import { TrustlineLimitsDashboard } from "./TrustlineLimitsDashboard";
 import { AddressFingerprint } from "./AddressFingerprint";
+import { PriceHistory } from "./PriceHistory";
 
 /**
  * Async issuer-metadata enrichment (issue #45). Rendering never waits on
@@ -460,6 +461,14 @@ export function TrustlineManager() {
       </Card>
 
       {account && <TrustlineLimitsDashboard account={account} fetchedAt={fetchedAt} />}
+
+      {issued.length > 0 && (
+        <PriceHistory
+          assets={issued
+            .filter((b) => b.assetIssuer)
+            .map((b) => ({ assetCode: b.assetCode, assetIssuer: b.assetIssuer! }))}
+        />
+      )}
 
       <AssetSearch
         onSelect={(selectedCode, selectedIssuer) => {

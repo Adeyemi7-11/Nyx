@@ -773,3 +773,18 @@ the manual pass below on a mobile browser (HTTPS or `localhost`):
 - [ ] Confirm a missing transaction hash does not produce an explorer link.
 - [ ] Confirm testnet receipts clearly state they have no monetary value.
 - [ ] Confirm clipboard failure presents selectable text for manual copying.
+## 26. Price history (issue #117)
+
+- [ ] Load a trusted asset's Horizon trade aggregations for hourly and
+      daily resolutions; the most recent buckets show, not the oldest.
+- [ ] Confirm the chart and OHLC table use the same buckets and values.
+- [ ] Confirm missing buckets show "No trades" and chart gaps, never
+      interpolated prices, and a long no-trade gap does not freeze the tab.
+- [ ] Confirm decimal values retain up to seven places without
+      floating-point rounding.
+- [ ] On testnet, confirm the testnet market-data disclaimer remains
+      visible while loading and after data loads; on mainnet it does not
+      claim the prices are testnet prices.
+- [ ] Change asset and resolution and verify the previous request is
+      cancelled, new data is fetched, and previous data is marked stale
+      while loading and after a fetch error.
