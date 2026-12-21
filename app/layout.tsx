@@ -1,14 +1,19 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { Inter } from "next/font/google";
 
 import "./globals.css";
+import { BottomNav } from "../components/BottomNav";
 import { Header } from "../components/Header";
 import { NetworkBanner } from "../components/NetworkBanner";
 import { WalletGate } from "../components/WalletGate";
 import { WalletProvider } from "../components/WalletProvider";
 import { DISPLAY_PREFERENCES_SCRIPT } from "../lib/display-preferences";
 import { THEME_INIT_SCRIPT } from "../lib/theme";
+
+// viewport-fit=cover lets the bottom navigation respect the device
+// safe-area inset on notched phones.
+export const viewport: Viewport = { viewportFit: "cover" };
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 
@@ -48,13 +53,14 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
             <main
               id="main-content"
               tabIndex={-1}
-              className="mx-auto w-full min-w-0 max-w-3xl px-4 pb-16 pt-8 focus:outline-none"
+              className="mx-auto w-full min-w-0 max-w-3xl px-4 pb-28 pt-8 sm:pb-16 focus:outline-none"
             >
               {children}
             </main>
+            <BottomNav />
           </WalletGate>
         </WalletProvider>
-        <footer className="mx-auto mt-auto w-full max-w-3xl px-4 pb-8 text-center text-xs text-dim">
+        <footer className="mx-auto mt-auto w-full max-w-3xl px-4 pb-24 text-center sm:pb-8 text-xs text-dim">
           Nyx · {process.env.NEXT_PUBLIC_STELLAR_NETWORK ?? "testnet"} · build{" "}
           <span className="font-mono">{BUILD_COMMIT}</span> ·{" "}
           <a className="underline hover:text-ink" href="/status">

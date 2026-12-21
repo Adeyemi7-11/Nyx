@@ -131,28 +131,6 @@ export function Header() {
           )}
         </div>
       </div>
-      {!isCreate && walletStatus === "unlocked" && (
-        <nav
-          aria-label="Mobile navigation"
-          className="flex items-center gap-1 overflow-x-auto border-t border-blush-200 px-4 dark:border-blush-800 py-2 sm:hidden"
-        >
-          {TABS.map((tab) => (
-            <Link
-              key={tab.href}
-              href={tab.href}
-              aria-current={pathname === tab.href ? "page" : undefined}
-              className={`rounded-xl px-3 py-1.5 text-sm ${
-                pathname === tab.href
-                  ? "bg-blush-100 font-medium text-blush-700"
-                  : "text-dim"
-              }`}
-            >
-              {tab.label}
-            </Link>
-          ))}
-        </nav>
-      )}
-
       <Dialog
         open={confirmOpen && walletStatus === "unlocked"}
         onClose={closeConfirm}
