@@ -618,3 +618,36 @@ separate follow-up audit.
       copy/refresh outcomes, and error alerts.
 - [ ] Resize to 320px / 200% zoom → no horizontal overflow, controls remain
       reachable and ≥44px tall.
+## 27. Accessibility: reduced motion, forced colors, focus (issue #143)
+
+Automated coverage: `tests/anchor-ledger.test.ts` and
+`tests/soroban-events.test.ts` cover the new data logic, not the CSS. The
+checks below are the visual/manual pass every future UI PR must run.
+Emulate both media features in DevTools → Rendering before starting.
+
+- [ ] **Reduced motion** (`prefers-reduced-motion: reduce`): no transition or
+      animation runs. Loading and status changes stay visible as text (for
+      example "Encrypting your wallet…", "Reading events…", "Checking
+      metadata…"); nothing important is conveyed by motion alone.
+- [ ] **Forced colors** (`forced-colors: active`): buttons keep a visible
+      border in system colours and primary/secondary/danger/ghost styles stay
+      distinguishable; disabled controls read as disabled text.
+- [ ] Forced colors: inputs keep an edge; an invalid input uses a thicker
+      dashed edge and its `role="alert"` text; disabled inputs read grey.
+- [ ] Forced colors: badge tones stay distinguishable by border style
+      (double = success, dashed = danger, dotted = neutral), never by
+      background colour alone.
+- [ ] Forced colors: cards keep an edge without their shadow; the current
+      navigation tab (`aria-current="page"`) shows an outline and underline.
+- [ ] **Keyboard focus**: Tab through every page. Every button, link, input,
+      select, textarea, and dialog control shows the standard
+      `--nyx-focus-ring` outline with the light halo. A mouse click on the
+      same controls does **not** show the ring.
+- [ ] Focus ring is visible on `blush-500` primary buttons (the halo keeps it
+      off the button fill) and on links inside blush-100 surfaces.
+- [ ] **320px width / 200% zoom**: scoped primitives (Button, Input, Card,
+      Badge, Dialog and the two new panels) cause no horizontal page scroll
+      and no clipped text; long contract ids, hashes, and base64 values wrap.
+- [ ] Dialog: Esc, backdrop, and focus cycling still work with reduced motion
+      and forced colors on.
+
