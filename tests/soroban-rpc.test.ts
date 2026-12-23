@@ -214,4 +214,32 @@ describe("Read-only Soroban RPC client (#63)", () => {
     expect(decodedAuth.needsOtherAccount).toBe(true);
     expect(decodedAuth.explanation).toContain("different account");
   });
+
+  it("aborts simulation on RPC network passphrase mismatch and fetches latest ledger", async () => {
+    const mismatchClient: sorobanRpc.SimulationRpcClient = {
+      getAccount: vi.fn(async () => new Account(SOURCE, "10")),
+      simulateTransaction: vi.fn(),
+      getLedgerEntries: vi.fn(),
+      getNetwork: vi.fn(async () => ({
+        passphrase: "Public Global Stellar Network ; September 2015",
+      })),
+      getLatestLedger: vi.fn(async () => ({
+        id: "abc",
+        protocolVersion: 22,
+        sequence: 999,
+      })),
+    };
+
+    await expect(
+      sorobanRpc.simulateContractCall(
+        { source: SOURCE, contractId: CONTRACT_ID, functionName: "balance", args: [] },
+        mismatchClient
+      )
+    ).rejects.toThrow(/passphrase mismatch/i);
+    expect(mismatchClient.getAccount).not.toHaveBeenCalled();
+    expect(mismatchClient.simulateTransaction).not.toHaveBeenCalled();
+
+    const latest = await sorobanRpc.fetchLatestLedger(mismatchClient);
+    expect(latest.sequence).toBe(999);
+  });
 });

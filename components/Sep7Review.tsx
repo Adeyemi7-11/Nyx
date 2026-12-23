@@ -4,6 +4,7 @@ import { Badge } from "./ui/Badge";
 import { Button } from "./ui/Button";
 import { Card, CardTitle } from "./ui/Card";
 import type { Sep7Request } from "../lib/dapp/sep7";
+import type { Sep7DecodedTransaction } from "../lib/stellar/sep7-review";
 
 export interface Sep7ReviewProps {
   request: Sep7Request;
@@ -11,7 +12,9 @@ export interface Sep7ReviewProps {
   warnings?: string[];
   /** Current wallet network passphrase to compare against `tx` requests. */
   expectedNetworkPassphrase?: string;
-  /** Currently connected account (optional) for display context. */
+  /** Optional decoded XDR review produced by `inspectSep7TransactionXdr`. */
+  decodedTx?: Sep7DecodedTransaction;
+  /** Currently connected account (optional) for display context and pubkey check. */
   connectedAccount?: string | null;
   /**
    * Maintainer-controlled gate. Defaults to false so signing and callback
@@ -30,6 +33,7 @@ export function Sep7Review({
   request,
   warnings = [],
   expectedNetworkPassphrase,
+  decodedTx,
   connectedAccount,
   signingEnabled = false,
   onCancel,
@@ -43,8 +47,21 @@ export function Sep7Review({
   const missingPassphrase =
     request.kind === "tx" && request.networkPassphrase === undefined;
 
+  const pubkeyMismatch =
+    request.kind === "tx" &&
+    request.pubkey !== undefined &&
+    Boolean(connectedAccount) &&
+    request.pubkey !== connectedAccount;
+
+  const unreviewable = decodedTx?.status === "unreviewable";
+
   const blocked =
-    request.kind === "pay" || networkMismatch || missingPassphrase || !signingEnabled;
+    request.kind === "pay" ||
+    networkMismatch ||
+    missingPassphrase ||
+    pubkeyMismatch ||
+    unreviewable ||
+    !signingEnabled;
 
   const originStatus = request.originDomain
     ? request.hasUnverifiedSignature
@@ -88,6 +105,51 @@ export function Sep7Review({
         <div className="mt-3 rounded-xl border border-danger/30 bg-danger/10 p-3 text-xs text-danger">
           Network passphrase mismatch: this request does not match the active wallet
           network and cannot proceed.
+        </div>
+      )}
+
+      {pubkeyMismatch && (
+        <div className="mt-3 rounded-xl border border-danger/30 bg-danger/10 p-3 text-xs text-danger">
+          Account mismatch: this request asks for a different signing account than the one
+          currently connected.
+        </div>
+      )}
+
+      {decodedTx && (
+        <div className="mt-3 rounded-xl border border-blush-200 p-3 text-xs">
+          <p className="font-medium text-ink">
+            Transaction decode:{" "}
+            {decodedTx.status === "unreviewable" ? "Cannot fully review" : "Reviewable"}
+          </p>
+          {decodedTx.feeXlm && (
+            <p className="mt-1 text-dim">
+              Fee: {decodedTx.feeXlm} XLM ({decodedTx.feeStroops} stroops)
+            </p>
+          )}
+          {decodedTx.memo && <p className="mt-1 text-dim">Memo: {decodedTx.memo}</p>}
+          {decodedTx.timebounds?.expired && (
+            <p className="mt-1 font-medium text-danger">Timebounds expired.</p>
+          )}
+          {decodedTx.operations.length > 0 && (
+            <ul className="mt-2 space-y-1">
+              {decodedTx.operations.map((op, i) => (
+                <li
+                  key={`${op.type}-${i}`}
+                  className={op.dangerous ? "font-medium text-danger" : "text-ink"}
+                >
+                  {op.dangerous ? "⚠ " : ""}
+                  {op.summary}
+                </li>
+              ))}
+            </ul>
+          )}
+          {decodedTx.warnings.length > 0 && (
+            <ul className="mt-2 list-disc space-y-1 pl-5 text-danger">
+              {decodedTx.warnings.map((w) => (
+                <li key={w}>{w}</li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
 

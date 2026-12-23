@@ -5,7 +5,11 @@ import { createElement } from "react";
 import {
   SEP38_DRAFT_LABEL,
   anchorAssetId,
+  compareIndicativeQuotes,
+  getIndicativePrice,
+  getIndicativePrices,
   getIndicativeQuote,
+  getSep38Info,
   isQuoteExpired,
   offChainAssetId,
   type Sep38Quote,
@@ -63,10 +67,15 @@ describe("SEP-38 indicative quotes (#60)", () => {
     );
     expect(deposit).toEqual({
       id: "draft_quote_001",
+      sellAsset: "iso4217:USD",
+      buyAsset: `stellar:USDTEST:${MOCK_ASSET_ISSUER}`,
       price: "1.02",
+      totalPrice: undefined,
+      fee: undefined,
       sellAmount: "102.00",
       buyAmount: "100.00",
       expiresAt: "2027-01-01T00:05:00.000Z",
+      indicative: true,
     });
 
     const [url, init] = fetchFn.mock.calls[0]!;
@@ -176,6 +185,7 @@ describe("SEP-38 indicative quotes (#60)", () => {
       sellAmount: "10.00",
       buyAmount: "10.00",
       expiresAt,
+      indicative: true,
     };
     const atExpiry = Date.parse(expiresAt);
     expect(isQuoteExpired(quote, atExpiry - 1)).toBe(false);
@@ -204,7 +214,9 @@ describe("SEP-38 indicative quotes (#60)", () => {
           price: "1.02",
           sellAmount: "102.00",
           buyAmount: "100.00",
+          fee: { total: "2.00", asset: "iso4217:USD" },
           expiresAt: "2020-01-01T00:00:00.000Z",
+          indicative: true,
         },
         loading: false,
         error: null,
@@ -217,5 +229,85 @@ describe("SEP-38 indicative quotes (#60)", () => {
     expect(expiredHtml).toContain(SEP38_DRAFT_LABEL);
     expect(expiredHtml).toContain("draft standard");
     expect(expiredHtml).toContain("has expired");
+    expect(expiredHtml).toContain("2.00 iso4217:USD");
+  });
+
+  it("supports GET /info, /prices, /price with optional SEP-10 auth and isolates comparison failures", async () => {
+    const infoFetch = vi.fn(async (_url: string, _init?: RequestInit) =>
+      jsonResponse({
+        assets: [{ asset: "iso4217:USD", country_codes: ["USA"] }],
+      })
+    );
+    const info = await getSep38Info(TEST_ANCHOR, {
+      fetchFn: infoFetch as unknown as typeof fetch,
+      authToken: "sep10.jwt.token",
+    });
+    expect(info.assets[0].asset).toBe("iso4217:USD");
+    const [, infoInit] = infoFetch.mock.calls[0]!;
+    expect((infoInit?.headers as Record<string, string>).Authorization).toBe(
+      "Bearer sep10.jwt.token"
+    );
+
+    const prices = await getIndicativePrices(
+      TEST_ANCHOR,
+      { sellAsset: "iso4217:USD", sellAmount: "100" },
+      {
+        fetchFn: vi.fn(async () =>
+          jsonResponse({
+            buy_assets: [
+              {
+                asset: `stellar:USDTEST:${MOCK_ASSET_ISSUER}`,
+                price: "1.01",
+                decimals: 7,
+              },
+            ],
+          })
+        ) as unknown as typeof fetch,
+      }
+    );
+    expect(prices).toEqual([
+      { buyAsset: `stellar:USDTEST:${MOCK_ASSET_ISSUER}`, price: "1.01", decimals: 7 },
+    ]);
+
+    const price = await getIndicativePrice(
+      TEST_ANCHOR,
+      { direction: "deposit", asset: TEST_ANCHOR.assets[0], amount: "100" },
+      {
+        fetchFn: vi.fn(async () =>
+          jsonResponse({
+            total_price: "1.02",
+            price: "1.00",
+            sell_amount: "102.00",
+            buy_amount: "100.00",
+            fee: { total: "2.00", asset: "iso4217:EUR" },
+          })
+        ) as unknown as typeof fetch,
+      }
+    );
+    expect(price.indicative).toBe(true);
+    expect(price.fee).toEqual({ total: "2.00", asset: "iso4217:EUR" });
+
+    const secondAnchor: AnchorConfig = {
+      ...TEST_ANCHOR,
+      id: "second-anchor",
+      name: "Second Anchor",
+      quoteServer: undefined,
+    };
+    const comparison = await compareIndicativeQuotes(
+      [TEST_ANCHOR, secondAnchor],
+      { direction: "deposit", asset: TEST_ANCHOR.assets[0], amount: "100" },
+      {
+        fetchFn: vi.fn(async () =>
+          jsonResponse({
+            price: "1.01",
+            sell_amount: "101.00",
+            buy_amount: "100.00",
+          })
+        ) as unknown as typeof fetch,
+      }
+    );
+    expect(comparison).toHaveLength(2);
+    expect(comparison[0].status).toBe("ok");
+    expect(comparison[1].status).toBe("error");
   });
 });

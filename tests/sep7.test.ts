@@ -1,7 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createElement } from "react";
-import { Networks, StrKey } from "@stellar/stellar-sdk";
+import {
+  Account,
+  Asset,
+  Keypair,
+  Memo,
+  Networks,
+  Operation,
+  StrKey,
+  TransactionBuilder,
+} from "@stellar/stellar-sdk";
 
 import {
   SEP7_MAX_MSG_LENGTH,
@@ -10,6 +19,7 @@ import {
   parseSep7Uri,
   sep7TxToSigningRequest,
 } from "../lib/dapp/sep7";
+import { inspectSep7TransactionXdr } from "../lib/stellar/sep7-review";
 import { Sep7Review } from "../components/Sep7Review";
 
 const DEST = StrKey.encodeEd25519PublicKey(new Uint8Array(32).fill(5));
@@ -139,5 +149,62 @@ describe("SEP-7 parser and review UI (#65)", () => {
     expect(html).toContain("Network passphrase mismatch");
     expect(html).toContain("Signing disabled");
     expect(html).toContain("disabled");
+  });
+
+  it("decodes dangerous operations, high fees, expired timebounds, and pubkey mismatch", () => {
+    const src = Keypair.random().publicKey();
+    const tx = new TransactionBuilder(new Account(src, "1"), {
+      fee: "2000000", // 0.2 XLM -> high fee warning
+      networkPassphrase: Networks.TESTNET,
+    })
+      .addOperation(
+        Operation.payment({ destination: DEST, asset: Asset.native(), amount: "5" })
+      )
+      .addOperation(Operation.accountMerge({ destination: DEST }))
+      .addOperation(Operation.setOptions({ masterWeight: 0, lowThreshold: 2 }))
+      .addMemo(Memo.text("danger-test"))
+      .setTimeout(1) // expired
+      .build();
+
+    const decoded = inspectSep7TransactionXdr(
+      tx.toXDR(),
+      Networks.TESTNET,
+      2_000_000_000
+    );
+    expect(decoded.status).toBe("decoded");
+    expect(decoded.feeXlm).toBe("0.6"); // 0.2 XLM base fee * 3 operations
+    expect(decoded.timebounds?.expired).toBe(true);
+    expect(
+      decoded.operations.some((op) => op.type === "accountMerge" && op.dangerous)
+    ).toBe(true);
+    expect(
+      decoded.operations.some((op) => op.type === "setOptions" && op.dangerous)
+    ).toBe(true);
+    expect(decoded.warnings.some((w) => w.includes("High fee"))).toBe(true);
+    expect(decoded.warnings.some((w) => w.includes("accountMerge"))).toBe(true);
+    expect(decoded.warnings.some((w) => w.includes("setOptions"))).toBe(true);
+
+    const bad = inspectSep7TransactionXdr("AAAA", Networks.TESTNET);
+    expect(bad.status).toBe("unreviewable");
+
+    const parsed = parseSep7Uri(
+      `web+stellar:tx?xdr=${encodeURIComponent(tx.toXDR())}` +
+        `&network_passphrase=${encodeURIComponent(Networks.TESTNET)}` +
+        `&pubkey=${ISSUER}`
+    );
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    const html = renderToStaticMarkup(
+      createElement(Sep7Review, {
+        request: parsed.request,
+        decodedTx: decoded,
+        expectedNetworkPassphrase: Networks.TESTNET,
+        connectedAccount: DEST,
+        signingEnabled: true,
+      })
+    );
+    expect(html).toContain("Account mismatch");
+    expect(html).toContain("Merge account into");
+    expect(html).toContain("High fee warning");
   });
 });
